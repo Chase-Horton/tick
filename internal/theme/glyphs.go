@@ -36,6 +36,7 @@ const (
 	Now
 	Sigma
 	Note
+	Azure
 	glyphCount
 )
 
@@ -72,6 +73,7 @@ var glyphs = [glyphCount]struct{ nerd, plain string }{
 	Now:          {"\U000F140B", "»"}, // lightning_bolt
 	Sigma:        {"\U000F04A0", "Σ"}, // sigma
 	Note:         {"\U000F082E", "✎"}, // note_edit
+	Azure:        {"\U000F0FD5", "◈"}, // microsoft_azure_devops
 }
 
 func (t Theme) I(g Glyph) string {

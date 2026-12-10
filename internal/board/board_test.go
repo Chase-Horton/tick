@@ -203,3 +203,31 @@ func TestEstimates(t *testing.T) {
 		t.Errorf("parent estimate = %d, want the children's sum 120", d.Tasks[auth].Estimate)
 	}
 }
+
+func TestAzureChip(t *testing.T) {
+	s, d := Fixture(t)
+	ids := map[string]store.ID{}
+	for id, i := range d.Tasks {
+		ids[i.Node.Title] = id
+	}
+	for title, card := range map[string]int{"Fix token refresh race": 4301, "Auth": 4310} {
+		l := store.AzLink{Task: ids[title], Org: "https://dev.azure.com/acme", Project: "Shop", Card: card, URL: "u", BaseState: "Active", BaseTitle: title, SyncedAt: now}
+		if err := s.LinkCard(l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sn, _ := s.Load()
+	p := board.Painter{T: theme.New("rich", "plain", false), D: board.Build(sn, now, nil)}
+	tree, agenda := p.Tree(board.Scope{}, 120), p.Agenda(board.Scope{}, 120)
+	for _, want := range []string{"Fix token refresh race  ⇈  tomorrow  # backend  ◈ #4301", "Auth ○ 0/2  ◈ #4310"} {
+		if !strings.Contains(tree, want) {
+			t.Errorf("tree lacks %q:\n%s", want, tree)
+		}
+	}
+	if !strings.Contains(agenda, "◈ #4301") {
+		t.Errorf("agenda lacks the chip:\n%s", agenda)
+	}
+	if strings.Contains(tree+agenda, string(ids["Fix token refresh race"])) {
+		t.Error("the chip shows a tk id")
+	}
+}

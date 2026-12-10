@@ -19,6 +19,7 @@ type Data struct {
 	Running    store.ID
 	DoneAt     map[store.ID]time.Time
 	Reason     map[store.ID]string
+	Az         map[store.ID]store.AzLink
 	hasText    func(store.Task) bool
 }
 
@@ -62,7 +63,7 @@ func (d *Data) HasText(t store.Task) bool {
 func Build(sn *store.Snapshot, now time.Time, hasText func(store.Task) bool) *Data {
 	d := &Data{
 		Now: now, Today: store.DateOf(now), Trees: sn.Trees(), Tasks: make(map[store.ID]*Info, len(sn.Tasks)),
-		DoneAt: sn.DoneAt, Reason: sn.Reason, hasText: hasText,
+		DoneAt: sn.DoneAt, Reason: sn.Reason, Az: sn.Az, hasText: hasText,
 	}
 	if d.hasText == nil {
 		d.hasText = func(store.Task) bool { return false }

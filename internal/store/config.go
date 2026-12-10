@@ -18,7 +18,18 @@ type Config struct {
 	Links map[string]string // folder path (absolute or ~) to project name
 	UI    UI
 	Serve Serve
+	Az    Az
 }
+
+// Az holds the [az] keys: state names that override the ones tk az derives
+// from each work item type's state categories.
+type Az struct {
+	BlockedState string                       // default "Blocked"
+	States       map[string]map[string]string // work item type to level (open, started, blocked, done, cancelled) to state
+}
+
+// AzLevels are the keys an [az.states."<type>"] table may set.
+var AzLevels = []string{"open", "started", "blocked", "done", "cancelled"}
 
 // UI holds the [ui] keys, validated and defaulted at load.
 type UI struct {
@@ -67,6 +78,10 @@ func LoadConfig() (Config, error) {
 		Serve struct {
 			Port int `toml:"port"`
 		} `toml:"serve"`
+		Az struct {
+			BlockedState string                       `toml:"blocked_state"`
+			States       map[string]map[string]string `toml:"states"`
+		} `toml:"az"`
 	}
 	if _, err := toml.DecodeFile(path, &file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return c, err
@@ -80,6 +95,17 @@ func LoadConfig() (Config, error) {
 		}
 		if !slices.Contains(k.choices, *v) {
 			return c, fmt.Errorf("[ui] %s = %q, want one of %s", k.key, *v, strings.Join(k.choices, ", "))
+		}
+	}
+	c.Az = Az(file.Az)
+	if c.Az.BlockedState == "" {
+		c.Az.BlockedState = "Blocked"
+	}
+	for typ, levels := range c.Az.States {
+		for k := range levels {
+			if !slices.Contains(AzLevels, k) {
+				return c, fmt.Errorf("[az.states.%q] %s: want one of %s", typ, k, strings.Join(AzLevels, ", "))
+			}
 		}
 	}
 	c.Serve.Port = file.Serve.Port

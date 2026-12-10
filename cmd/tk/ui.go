@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 
+	"github.com/Chase-Horton/tick/internal/az"
 	"github.com/Chase-Horton/tick/internal/theme"
 	"github.com/Chase-Horton/tick/internal/tui"
 )
@@ -21,5 +22,6 @@ func (a *app) ui(args []string) error {
 		Theme:  theme.New(a.cfg.UI.Theme, a.cfg.UI.Icons, os.Getenv("NO_COLOR") == ""),
 		Linked: linked,
 		Editor: editorCommand,
+		Open:   az.OpenURL,
 	})
 }

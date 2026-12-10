@@ -32,6 +32,13 @@ type TaskRow struct {
 	Estimate   int // minutes
 	Tags       []string
 	Created    time.Time
+	Az         *AzJSON // the linked Azure Boards card, if any
+}
+
+// AzJSON is a linked task's Azure Boards card, as tk serve sends it.
+type AzJSON struct {
+	Card int    `json:"card"`
+	URL  string `json:"url"`
 }
 
 type Event struct {
@@ -322,6 +329,7 @@ type TaskJSON struct {
 	Depth        *int     `json:"depth,omitempty"`
 	LoggedDay    *int     `json:"logged_day,omitempty"`
 	Urgency      *float64 `json:"urgency,omitempty"`
+	Az           *AzJSON  `json:"az"`
 }
 
 type Step struct {
@@ -341,7 +349,7 @@ func (s *Store) json(t *TaskRow) TaskJSON {
 		ID: t.ID, Title: t.Title, Project: t.Project, Hue: s.hue(t.Project),
 		Status: t.Status, State: s.state(t), Priority: strp(t.Priority), Due: strp(t.Due),
 		Planned: strp(t.Planned), Tags: append([]string{}, t.Tags...), Sequential: t.Sequential,
-		Children: []string{}, Completed: strp(s.completedOn(t)),
+		Children: []string{}, Completed: strp(s.completedOn(t)), Az: t.Az,
 	}
 	if p := s.project(t.Project); p != nil {
 		j.ProjectName = p.Name

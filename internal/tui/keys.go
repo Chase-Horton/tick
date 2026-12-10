@@ -87,6 +87,9 @@ func (m *Model) key(k tea.KeyMsg) tea.Cmd {
 		case "gg":
 			m.moveCursor(0)
 			return nil
+		case "gx":
+			m.openCard()
+			return nil
 		}
 	}
 	switch key {
@@ -603,4 +606,22 @@ func (m *Model) openEditForm(n *store.Node) {
 			}
 		}
 	}
+}
+
+// openCard opens the selected task's Azure Boards card in the browser.
+func (m *Model) openCard() {
+	n := m.node()
+	if n == nil {
+		return
+	}
+	l, ok := m.d.Az[n.ID]
+	if !ok {
+		m.say(n.Title + " is not linked to a card")
+		return
+	}
+	if err := m.opt.Open(l.URL); err != nil {
+		m.fail(err)
+		return
+	}
+	m.say(fmt.Sprintf("opened #%d", l.Card))
 }

@@ -179,3 +179,30 @@ test('projects tree: add, rename, indent, reorder', async ({ page }) => {
   await tree.press('J');
   await expectWrite({ method: 'POST', path: '/tasks/b104/move' }, { parent: 'b103', position: 1 });
 });
+
+test('the Azure Boards chip opens the card without opening the task', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { opened: string[] };
+    w.opened = [];
+    window.open = ((url: string) => { w.opened.push(url); return null; }) as typeof window.open;
+  });
+  const url = 'https://dev.azure.com/acme/Shop/_workitems/edit/4301';
+  const opened = () => page.evaluate(() => (window as unknown as { opened: string[] }).opened);
+  await open(page);
+  const chip = page.locator('.row:has-text("Fix token refresh race") .az');
+  await expect(chip).toHaveText('#4301');
+  await expect(page.locator('.row:has-text("Book dentist") .az')).toHaveCount(0);
+  await chip.click();
+  expect(await opened()).toEqual([url]);
+  await expect(page.getByRole('dialog', { name: 'Task detail' })).toHaveCount(0);
+
+  await open(page, '?view=board');
+  await page.locator('.card:has-text("Fix token refresh race") .az').click();
+  expect(await opened()).toEqual([url]);
+
+  await open(page);
+  await page.getByText('Fix token refresh race').first().dblclick();
+  const sheet = page.getByRole('dialog', { name: 'Task detail' });
+  await sheet.getByRole('button', { name: '#4301' }).click();
+  expect(await opened()).toEqual([url]);
+});

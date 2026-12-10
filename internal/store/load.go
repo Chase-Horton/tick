@@ -16,6 +16,7 @@ type Snapshot struct {
 	BlockedAt map[ID]time.Time // latest block event per task
 	Reason    map[ID]string    // its detail, the block reason
 	DoneAt    map[ID]time.Time // latest done event per task
+	Az        map[ID]AzLink    // Azure Boards link per linked task
 }
 
 // Load reads every project and task.
@@ -39,7 +40,7 @@ func (s *Store) read(fn func(q querier) (*Snapshot, error)) (*Snapshot, error) {
 }
 
 func load(q querier, project ID) (*Snapshot, error) {
-	sn := &Snapshot{BlockedAt: map[ID]time.Time{}, Reason: map[ID]string{}, DoneAt: map[ID]time.Time{}}
+	sn := &Snapshot{BlockedAt: map[ID]time.Time{}, Reason: map[ID]string{}, DoneAt: map[ID]time.Time{}, Az: map[ID]AzLink{}}
 	var err error
 	if sn.Projects, err = readProjects(q); err != nil {
 		return nil, err
@@ -60,6 +61,13 @@ func load(q querier, project ID) (*Snapshot, error) {
 		if sn.Clock, err = readClock(q); err != nil {
 			return nil, err
 		}
+	}
+	links, err := readAzLinks(q, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range links {
+		sn.Az[l.Task] = l
 	}
 	// SQLite fills bare columns from the row holding max(seq).
 	rows, err := q.Query(`SELECT task, kind, max(seq), at, detail FROM events WHERE kind IN ('block','done') GROUP BY task, kind`)

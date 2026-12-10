@@ -142,13 +142,13 @@ func (p Painter) AgendaRow(l Leaf, tagW, w int) string {
 	var meta string
 	switch {
 	case n.Status == store.StatusDone:
-		meta = Join(p.TimeChip(n), p.fg(p.T.DoneGreen).Render("done"))
+		meta = Join(p.AzChip(n), p.TimeChip(n), p.fg(p.T.DoneGreen).Render("done"))
 	case n.State == store.StateWaiting:
-		meta = p.fg(p.T.Dim).Render("after " + p.waitingAfter(n, false))
+		meta = Join(p.AzChip(n), p.fg(p.T.Dim).Render("after "+p.waitingAfter(n, false)))
 	case n.State.Stopped():
 		meta = p.LeafMeta(n, "")
 	default:
-		meta = Join(p.PriChip(n), p.TagChips(n), p.NotesChip(n), p.DueChip(n), p.TimeChip(n))
+		meta = Join(p.PriChip(n), p.TagChips(n), p.NotesChip(n), p.AzChip(n), p.DueChip(n), p.TimeChip(n))
 	}
 	return Line("  "+p.StatusIcon(n)+" ", n.Title, p.TitleStyle(n), after+"  "+meta, ptag, w)
 }

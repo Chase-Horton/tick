@@ -25,6 +25,7 @@ interface WailsRuntime {
   EventsOn(name: string, cb: (...a: unknown[]) => void): () => void;
   EventsEmit(name: string, ...a: unknown[]): void;
   WindowShow?(): void;
+  BrowserOpenURL?(url: string): void;
 }
 export const wails = (globalThis as unknown as { runtime?: WailsRuntime }).runtime;
 
@@ -311,6 +312,13 @@ class App {
   async toggleSequence(t: Task) {
     if (!t.children.length) return this.toast('Only a task with subtasks has an order.');
     await this.patch(t, { sequential: !t.sequential });
+  }
+
+  /** Opens a linked task's Azure Boards card in the default browser. */
+  openCard(t: Task) {
+    if (!t.az) return;
+    if (wails?.BrowserOpenURL) wails.BrowserOpenURL(t.az.url);
+    else window.open(t.az.url, '_blank', 'noopener');
   }
 
   async openInEditor(t: Task) {

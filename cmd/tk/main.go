@@ -55,6 +55,16 @@ const usage = `usage: tk <command> [args]
                                  reports; filters: project:<name> +tag -tag pri:h|m|l
                                  due:<date> due.before:<date>; -A lifts the 20-row limit
   time [--week|--month] [--by task|project|day] [filters]
+  az ls                          your open Azure Boards cards (az CLI sign-in, az devops defaults)
+  az new <card#>... [-p proj]    create tasks from cards
+  az link <card#> <id|query>     link an existing task to a card
+  az unlink <id|query>
+  az status                      what az sync would push to and pull from Azure
+  az sync [--dry-run] [--ours[=field]] [--theirs[=field]]
+                                 sync title, state and description both ways; --ours or
+                                 --theirs settles fields changed on both sides
+                                 (field: title, state or desc)
+  az open [id|query]             open the card in the browser; no argument: the running task
   restore                        rebuild tk.db from tk.jsonl
   export                         print the tk.jsonl copy of the database
   config                         print the data folder
@@ -147,6 +157,7 @@ func run(args []string) error {
 		"export":    a.export,
 		"serve":     a.serve,
 		"ui":        a.ui,
+		"az":        a.az,
 	}
 	switch cmd {
 	case "config":

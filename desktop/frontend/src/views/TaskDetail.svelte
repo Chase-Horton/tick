@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CalendarDays, CalendarClock, Flag, Tag, ListOrdered, Ellipsis, Maximize2, Minimize2, X, Play, Pause, Plus, ChevronRight, Terminal, Lock, Trash2, FolderInput } from '@lucide/svelte';
+  import { CalendarDays, CalendarClock, Flag, Tag, ListOrdered, Ellipsis, Maximize2, Minimize2, X, Play, Pause, Plus, ChevronRight, Terminal, Lock, Trash2, FolderInput, SquareKanban } from '@lucide/svelte';
   import { api } from '../lib/api';
   import { app } from '../lib/app.svelte';
   import { useQuery } from '../lib/query.svelte';
@@ -65,6 +65,7 @@
         <button class="field" class:late={t.due && dueChip(t.due, app.today).tone === 'red'} onclick={() => app.askDate(t, 'due')}><CalendarClock size={14} />{t.due ? `Due ${dueChip(t.due, app.today).text}` : 'Due'}</button>
         <button class="field" onclick={() => app.askPriority(t)}><Flag size={14} />{t.priority ? pri[t.priority] : 'Priority'}</button>
         <button class="field" onclick={() => app.askTags(t)}><Tag size={14} />{t.tags.length ? t.tags.map((x) => '#' + x).join(' ') : 'Tags'}</button>
+        {#if t.az}<button class="field" title="Open in Azure Boards" onclick={() => app.openCard(t)}><SquareKanban size={14} />#{t.az.card}</button>{/if}
         {#if t.children.length}<button class="field" class:on={t.sequential} onclick={() => app.toggleSequence(t)}><ListOrdered size={14} />{t.sequential ? 'In order' : 'Any order'}</button>{/if}
         <span class="grow"></span>
         <div class="menuwrap">

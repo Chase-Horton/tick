@@ -79,6 +79,13 @@ type taskJSON struct {
 	Depth        *int       `json:"depth,omitempty"`
 	LoggedDay    *int       `json:"logged_day,omitempty"`
 	Urgency      *float64   `json:"urgency,omitempty"`
+	Az           *azJSON    `json:"az"`
+}
+
+// azJSON is a linked task's Azure Boards card.
+type azJSON struct {
+	Card int    `json:"card"`
+	URL  string `json:"url"`
 }
 
 // hue indexes the app's eight project colours by position.
@@ -156,6 +163,9 @@ func (v *view) task(n *store.Node) taskJSON {
 	}
 	for _, c := range n.Children {
 		j.Children = append(j.Children, c.ID)
+	}
+	if l, ok := v.d.Az[n.ID]; ok {
+		j.Az = &azJSON{l.Card, l.URL}
 	}
 	if t, ok := v.d.DoneAt[n.ID]; ok && n.Status == store.StatusDone {
 		j.Completed = ptr(store.DateOf(t.In(v.d.Now.Location())).String())

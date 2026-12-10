@@ -19,7 +19,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 3
+const schemaVersion = 5
 
 // tasksTable is the tasks definition; the v2 migration rebuilds the table from
 // it so a migrated database lists columns in the same order as a fresh one.
@@ -40,6 +40,18 @@ const tasksTable = `CREATE TABLE %s (
 );
 `
 
+// eventsTable is the events definition; the v5 migration rebuilds the table
+// from it to add the cancelled kind.
+const eventsTable = `CREATE TABLE %s (
+  seq    INTEGER PRIMARY KEY,
+  task   TEXT NOT NULL,
+  at     TEXT NOT NULL,
+  kind   TEXT NOT NULL CHECK (kind IN ('created','renamed','moved','start','stop',
+                                       'block','unblock','done','cancelled','reopened')),
+  detail TEXT NOT NULL DEFAULT ''
+);
+`
+
 var schema = `
 CREATE TABLE projects (
   id       TEXT PRIMARY KEY,
@@ -53,15 +65,7 @@ CREATE TABLE notes (
   title   TEXT NOT NULL,
   created TEXT NOT NULL
 );
-CREATE TABLE events (
-  seq    INTEGER PRIMARY KEY,
-  task   TEXT NOT NULL,
-  at     TEXT NOT NULL,
-  kind   TEXT NOT NULL CHECK (kind IN ('created','renamed','moved','start','stop',
-                                       'block','unblock','done','reopened')),
-  detail TEXT NOT NULL DEFAULT ''
-);
-CREATE INDEX events_kind ON events (kind, seq);
+` + fmt.Sprintf(eventsTable, "events") + `CREATE INDEX events_kind ON events (kind, seq);
 CREATE TABLE day_order (
   date     TEXT NOT NULL,
   task     TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -71,6 +75,26 @@ CREATE TABLE day_order (
 CREATE TABLE ui_state (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
+);
+` + azLinksTable
+
+// azLinksTable links a task to an Azure Boards card, with both sides as of
+// the last sync: the base that tk az status compares each side to. base_desc
+// and base_body hash the card's description and the task file's body, ""
+// when empty. The columns are in the order the v5 migration leaves them.
+const azLinksTable = `CREATE TABLE az_links (
+  task       TEXT PRIMARY KEY REFERENCES tasks(id),
+  org        TEXT NOT NULL,
+  project    TEXT NOT NULL,
+  card       INTEGER NOT NULL,
+  url        TEXT NOT NULL,
+  base_rev   INTEGER NOT NULL,
+  base_state TEXT NOT NULL,
+  base_title TEXT NOT NULL,
+  synced_at  TEXT NOT NULL,
+  base_desc  TEXT NOT NULL DEFAULT '',
+  base_body  TEXT NOT NULL DEFAULT '',
+  UNIQUE (org, card)
 );
 `
 
@@ -91,6 +115,34 @@ ALTER TABLE tasks_v2 RENAME TO tasks;
   PRIMARY KEY (date, task)
 );
 `,
+	// Azure Boards links, phase 13, as schema 4 shipped them.
+	3: `CREATE TABLE az_links (
+  task        TEXT PRIMARY KEY REFERENCES tasks(id),
+  org         TEXT NOT NULL,
+  project     TEXT NOT NULL,
+  card        INTEGER NOT NULL,
+  url         TEXT NOT NULL,
+  base_rev    INTEGER NOT NULL,
+  base_state  TEXT NOT NULL,
+  base_title  TEXT NOT NULL,
+  base_pushed INTEGER NOT NULL DEFAULT 0,
+  synced_at   TEXT NOT NULL,
+  UNIQUE (org, card)
+);
+`,
+	// Azure sync of descriptions instead of logged time, and the cancelled
+	// event. A link from schema 4 starts with both texts as empty, so its
+	// first sync pulls into an empty body, pushes over an empty description,
+	// and calls two different texts a conflict.
+	4: fmt.Sprintf(eventsTable, "events_v5") + `
+INSERT INTO events_v5 (seq, task, at, kind, detail) SELECT seq, task, at, kind, detail FROM events;
+DROP TABLE events;
+ALTER TABLE events_v5 RENAME TO events;
+CREATE INDEX events_kind ON events (kind, seq);
+ALTER TABLE az_links DROP COLUMN base_pushed;
+ALTER TABLE az_links ADD COLUMN base_desc TEXT NOT NULL DEFAULT '';
+ALTER TABLE az_links ADD COLUMN base_body TEXT NOT NULL DEFAULT '';
+`,
 }
 
 // exported lists the tables tk.jsonl holds, in file order, with their sort key.
@@ -100,6 +152,7 @@ var exported = []struct{ table, key string }{
 	{"tasks", "id"},
 	{"notes", "id"},
 	{"day_order", "date, position"},
+	{"az_links", "task"},
 	{"events", "seq"},
 }
 
@@ -168,7 +221,8 @@ func (s *Store) migrate() error {
 	if v > schemaVersion {
 		return fmt.Errorf("tk.db has schema version %d, this tk knows %d", v, schemaVersion)
 	}
-	if v == 0 {
+	fresh := v == 0
+	if fresh {
 		if _, err := tx.Exec(schema); err != nil {
 			return err
 		}
@@ -186,7 +240,14 @@ func (s *Store) migrate() error {
 	if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if fresh {
+		return nil
+	}
+	// tk.jsonl still has the old columns, which tk restore would refuse.
+	return s.export()
 }
 
 // write runs fn in one BEGIN IMMEDIATE transaction, so concurrent processes

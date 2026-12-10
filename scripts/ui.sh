@@ -44,9 +44,19 @@ cat >"$work/editor" <<'SH'
 #!/bin/sh
 echo "edited by the test editor" >>"$1"
 SH
-chmod +x "$work/editor"
+cat >"$work/browser" <<SH
+#!/bin/sh
+echo "\$1" >>"$work/opened"
+SH
+chmod +x "$work/editor" "$work/browser"
+# Link Login to Azure Boards card #4310 through tk.jsonl and tk restore, so the
+# panel needs no Azure server.
+login=$("$tk" export | jq -r 'select(.table == "tasks" and .title == "Login") | .id')
+card="{\"table\":\"az_links\",\"task\":\"$login\",\"org\":\"https://dev.azure.com/acme\",\"project\":\"Shop\",\"card\":4310,\"url\":\"https://dev.azure.com/acme/Shop/_workitems/edit/4310\",\"base_rev\":1,\"base_state\":\"Active\",\"base_title\":\"Login\",\"synced_at\":\"2026-12-09T10:00:00Z\",\"base_desc\":\"\",\"base_body\":\"\"}"
+"$tk" export | awk -v row="$card" '/^\{"table":"events"/ && !done { print row; done = 1 } { print }' >"$work/linked.jsonl"
+mv "$work/linked.jsonl" "$TK_DIR/tk.jsonl" && "$tk" restore >/dev/null
 
-tmux new-session -d -s ui -x 120 -y 24 "env TK_DIR=$TK_DIR XDG_CONFIG_HOME=$XDG_CONFIG_HOME VISUAL=$work/editor EDITOR=$work/editor $tk ui"
+tmux new-session -d -s ui -x 120 -y 24 "env TK_DIR=$TK_DIR XDG_CONFIG_HOME=$XDG_CONFIG_HOME VISUAL=$work/editor EDITOR=$work/editor BROWSER=$work/browser $tk ui"
 sleep 0.8
 snap start
 check "starts on the first task" "$(cursor)" "○ First task  ⇈  tomorrow  ≣"
@@ -160,6 +170,12 @@ check "f again unfolds" "$(pane | grep -c '⧗ Signup')" "1"
 keys Escape; keys /; text "Third"; keys Enter; keys m; text "inbox"; keys Enter; snap moved
 check "m moves a task to another project" "$("$tk" export | jq -r --arg p "$(field 'Third task' project)" 'select(.table == "projects" and .id == $p) | .name')" "inbox"
 check "  with a moved event" "$("$tk" export | jq -r 'select(.table == "events" and .kind == "moved") | .kind')" "moved"
+keys /; keys C-u; text "Login"; keys Enter; snap on-login
+check "a linked task shows its card" "$(cursor)" "① ○ Login  ◈ #4310"
+check "  and the detail line too" "$(pane | tail -n 2 | head -n 1 | grep -o '◈ #4310')" "◈ #4310"
+keys g; keys x; snap gx
+check "gx opens the card in the browser" "$(cat "$work/opened")" "https://dev.azure.com/acme/Shop/_workitems/edit/4310"
+check "  and says so" "$(pane | tail -n 1 | grep -o 'opened #4310')" "opened #4310"
 keys Tab; snap notes
 check "tab shows the notes tree" "$(pane | grep -c 'no notes: o writes one')" "1"
 keys o; sleep 0.5; snap note-written

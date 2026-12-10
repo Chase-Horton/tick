@@ -5,6 +5,7 @@
   import { draggable } from '../lib/dnd';
   import { blockedFor, isRed } from '../lib/plan';
   import Circle from './Circle.svelte';
+  import AzChip from './AzChip.svelte';
   import Chips from './Chips.svelte';
   import TimePill from './TimePill.svelte';
 
@@ -41,14 +42,15 @@
   <div class="cell">
     <Circle {t} />
     <div class="title">
-      <div class="name">{t.title}</div>
+      <div class="nameline"><div class="name">{t.title}</div><AzChip {t} /></div>
       {#if red}
         <div class="sub red-text">{blockedFor(t, app.today)}{t.block_reason ? ` · ${t.block_reason}` : ''}</div>
       {:else if t.parent_title}
         <div class="sub">└ {t.parent_title}</div>
       {/if}
     </div>
-    <div class="meta"><Chips {t} rollover /></div>
+    <!-- The card chip sits by the title: the hover actions cover the end of the chips. -->
+    <div class="meta"><Chips {t} rollover az={false} /></div>
     <div class="actions">
       {#if !done}
         <button class="act" title="Complete" aria-label="Complete" onclick={(e) => { e.stopPropagation(); app.complete(t); }}><Check size={14} /></button>
@@ -133,7 +135,14 @@
     flex: 1;
     min-width: 0;
   }
+  .nameline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
   .name {
+    min-width: 0;
     font-size: 14.5px;
     font-weight: 500;
     white-space: nowrap;

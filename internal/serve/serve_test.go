@@ -326,3 +326,29 @@ func TestDaysAndOrder(t *testing.T) {
 		t.Errorf("day order not in tk.jsonl")
 	}
 }
+
+func TestTaskCarriesItsCard(t *testing.T) {
+	c, dir := start(t)
+	var linked, plain task
+	c.do("POST", "/tasks", map[string]any{"text": "Fix token race"}, &linked)
+	c.do("POST", "/tasks", map[string]any{"text": "Book dentist"}, &plain)
+	st, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	l := store.AzLink{Task: store.ID(linked.ID), Org: "https://dev.azure.com/acme", Project: "Shop", Card: 4301,
+		URL: "https://dev.azure.com/acme/Shop/_workitems/edit/4301", BaseState: "Active", BaseTitle: "Fix token race", SyncedAt: time.Now()}
+	if err := st.LinkCard(l); err != nil {
+		t.Fatal(err)
+	}
+	var got, none struct{ Task map[string]json.RawMessage }
+	c.do("GET", "/tasks/"+linked.ID, nil, &got)
+	if string(got.Task["az"]) != `{"card":4301,"url":"https://dev.azure.com/acme/Shop/_workitems/edit/4301"}` {
+		t.Errorf("linked task az = %s", got.Task["az"])
+	}
+	c.do("GET", "/tasks/"+plain.ID, nil, &none)
+	if string(none.Task["az"]) != "null" {
+		t.Errorf("unlinked task az = %s", none.Task["az"])
+	}
+}

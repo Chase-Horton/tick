@@ -41,6 +41,9 @@ icons = "nerd"        # nerd (needs a Nerd Font) | plain (Unicode)
 [serve]
 port = 7878
 
+[az]                  # Azure Boards state names; see Azure Boards below
+blocked_state = "Blocked"
+
 [links]               # written by `tk link`
 "~/code/acme-api" = "acme-api"
 ```
@@ -225,6 +228,7 @@ tk next project:acme-api +backend
 | `m` | Move to another project |
 | `e` | Open the task's or note's file in your editor, then return to the panel |
 | `E` | Open the running task's file |
+| `gx` | Open the task's Azure Boards card in the browser |
 | `/` `n` `N` | Search, next match, previous match |
 | `?` | Show the keys |
 | `q` | Quit |
@@ -245,6 +249,62 @@ Changes made from another shell, such as a `tk start`, show up within about a se
 | `tk restore` | Rebuilds `tk.db` from `tk.jsonl`. The old database is kept as `tk.db.bak`. If the rebuilt copy does not match exactly, the old database is put back. |
 
 To restore on a new machine, clone your data repo and run `tk restore`.
+
+## Azure Boards
+
+tk can pull the Azure Boards cards assigned to you, make tasks from them, and keep each linked task and its card in step. A linked task shows a dim `◈ #4301` chip in the board, `tk ui` and the Windows app.
+
+| Command | What it does |
+| --- | --- |
+| `tk az ls` | Lists your open cards: number, title, state, type, and the task each is linked to. |
+| `tk az new <card#>... [-p project]` | Makes a task from each card, with the card's description as the file body in markdown. Without `-p` it uses the linked folder's project, or asks. |
+| `tk az link <card#> <task>` | Links an existing task. A card links to one task, and a task to one card. The next sync gives the task the card's title. |
+| `tk az unlink <task>` | Removes the link. |
+| `tk az status` | Shows what changed since the last sync, like `git status`: changes to push, changes to pull, conflicts, and cards assigned to you with no task. |
+| `tk az sync [--dry-run]` | Pushes what changed in tk and pulls what changed in Azure: title, state and description. |
+| `tk az sync --ours` or `--theirs` | Settles every field changed on both sides: `--ours` pushes tk's value, `--theirs` takes Azure's. `--ours=<field>` and `--theirs=<field>` settle one field: `title`, `state` or `desc`. |
+| `tk az open [task]` | Opens the card in the browser. With no task, it opens the running task's card. |
+
+**Sign-in.** tk uses the Azure CLI only: it runs `az account get-access-token` once per command. No personal access token is needed. Run once:
+
+```sh
+az login
+az devops configure --defaults organization=https://dev.azure.com/<org> project=<project>
+```
+
+**What syncs.** Title, state and description sync both ways. Logged time stays in tk: tk never writes Completed Work or any other time field. Each link remembers the card's title, state and description, and the task file's body, as of the last sync. Status compares each field on each side with that, like git's merge base.
+
+- Only tk changed a field: sync pushes it. Only Azure changed it: sync pulls it. Both changed it to the same value: nothing is written. Both changed it to different values: that field is a conflict and is not written, while the card's other fields still sync.
+- Title: a rename in tk sets the card's title. A rename in Azure renames the task and rewrites the file's heading.
+- Description: the task file's body, everything below the first `# ` heading, is the card's description. tk sends it as HTML and writes the card's HTML back as markdown, keeping the heading. Status shows how many lines change, as in `description (+3 −1)`. Blank lines and trailing whitespace at the ends do not count as a change.
+- State, tk to Azure: done, blocked, started (any timer start), reopened and cancelled set the card's state. A block reason is posted as a comment.
+- State, Azure to tk: a Proposed or In Progress card unblocks or reopens the task. The blocked state blocks it, with the reason `blocked in Azure`. Resolved or Completed marks the task done, without its subtasks; status lists how many subtasks are still open. Removed cancels the task.
+- A card deleted or assigned to someone else is shown, and the task is left alone.
+- Writes test the card's revision, so a card edited in Azure while you sync is reported, not overwritten.
+
+Status shows one line per card and direction, listing the fields:
+
+```
+Changes to push (tk az sync):
+  ↑ #4301 Fix token race   title, state Active → Closed
+Changes to pull:
+  ↓ #4310 Login with SSO   title, description (+3 −1)
+Conflicts (tk az sync --ours[=field] | --theirs[=field]):
+  ! #4312 Deploy           state (tk: done · Azure: New)
+```
+
+A link made with `tk az link`, or by an older tk, has no description base yet. Its first sync fills whichever side is empty, and calls two different texts a conflict for you to settle with `--ours=desc` or `--theirs=desc`.
+
+**States** come from each work item type's state categories. Never started is the first Proposed state, started the first In Progress state, done the first Completed state, cancelled the first Removed state, and blocked the state named `Blocked`. When a type has no `Blocked` state, blocking pushes the started state and the reason goes in the comment. To use other names:
+
+```toml
+[az]
+blocked_state = "On Hold"
+
+[az.states."Product Backlog Item"]
+started = "Committed"
+done = "Done"
+```
 
 ## Windows app server
 

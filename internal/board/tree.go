@@ -106,7 +106,7 @@ func (p Painter) TreeRow(n *store.Node, lead string, w int) string {
 		if p.D.info(n).Estimate > 0 {
 			timeChip = p.TimeChip(n)
 		}
-		after := " " + Join(p.fg(hue).Render(p.T.Slice(dn, tot)+fmt.Sprintf(" %d/%d", dn, tot)), p.NotesChip(n), timeChip)
+		after := " " + Join(p.fg(hue).Render(p.T.Slice(dn, tot)+fmt.Sprintf(" %d/%d", dn, tot)), p.NotesChip(n), p.AzChip(n), timeChip)
 		if n.State.Stopped() {
 			after += "  " + p.StoppedLabel(n)
 		}
@@ -121,7 +121,7 @@ func (p Painter) TreeRow(n *store.Node, lead string, w int) string {
 			logged = "0:00"
 		}
 		now := p.fg(p.T.Peach).Bold().Render(p.T.I(theme.Time) + " " + logged + " ◀ now")
-		return Line(lead, n.Title, bar, tail+" "+strings.Join(nonEmpty(p.PriChip(n), p.NotesChip(n), now), " "), "", w)
+		return Line(lead, n.Title, bar, tail+" "+strings.Join(nonEmpty(p.PriChip(n), p.NotesChip(n), p.AzChip(n), now), " "), "", w)
 	}
 	meta := p.LeafMeta(n, p.waitingAfter(n, true))
 	if meta != "" {

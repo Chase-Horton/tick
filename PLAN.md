@@ -278,6 +278,31 @@ Phases 0 to 4 are done. Each later phase lands as one change with its own check.
 - [ ] Builds: a Wails app talking to `tk serve`. It has a project tree with full editing, a day plan with drag onto a day to set the planned date, the timer, a gantt chart of sessions, time per project, and a notes view that edits markdown as plain text.
 - [ ] Review gate: you review the look
 
+### 13. Azure Boards
+
+- [ ] Depends on 12
+- [ ] Brief: `docs/BRIEF-phase13-azure.md`
+- [ ] Builds: `tk az ls`, `new`, `link`, `unlink`, `status`, `sync`, `open`; the `az_links` table; the card chip and open-in-browser in the board, `tk ui` (`gx`), `tk serve` and the Windows app
+- [ ] Verify: against a fake Azure DevOps REST server and a fake `az` on PATH. A live run against the real org is the user's to do.
+
+## Azure Boards
+
+Linked tasks are ordinary tasks plus a link row and a card chip.
+
+- **Sign-in:** the `az` CLI only. `tk` runs `az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798` and calls the Azure DevOps REST API (7.1) with that token. No PAT, no `azure-devops` extension needed at runtime.
+- **Org and project:** the `az devops configure` defaults, read from `$AZURE_CONFIG_DIR/azuredevops/config` (default `~/.azure/azuredevops/config`), `[defaults] organization` and `project`.
+- **My cards:** work items with Assigned To = @Me in the default project whose state category is not Completed or Removed.
+- **States:** discovered per work item type from Azure, mapped by state category. Never started maps to the first Proposed state. Started or running maps to the first In Progress state that is not the blocked state. Blocked maps to the state named `Blocked`. Done maps to the first Completed state. Cancelled maps to the first Removed state. `[az] blocked_state` and `[az.states."<type>"]` override the names.
+- **Creating:** `tk az new <card#>...` asks for the tk project, defaulting to the linked folder's project; `-p` overrides. The card's description, converted to markdown, becomes the task file's body.
+- **Linking:** `tk az link <card#> <task>` links an existing task. `tk az unlink <task>`. One card links to at most one task. A new link's title base is the task's title, so the first sync takes the card's title, and it has no text base (see Base).
+- **Fields:** title, state and description sync both ways. The description is the task file's body, everything below the first `# ` heading: pushed as `System.Description` with markdown converted to HTML (goldmark), pulled with HTML converted to markdown (html-to-markdown), keeping the heading line. Logged time is never written to Azure.
+- **Base:** each link stores the card's revision, state and title, a hash of the card's description HTML (`base_desc`) and a hash of the file's body (`base_body`), as of the last sync. Both texts are normalized before hashing: CRLF as LF, runs of blank lines collapsed, ends trimmed. An empty text hashes to "", so a link with no text base counts both sides as having started empty. After a push the base takes the hash of the HTML Azure returns, and after a pull the hash of the body as written, so a lossy conversion never shows as a change.
+- **Direction:** each field is compared to its base on its own. Only tk changed: push. Only Azure changed: pull. Both changed to the same value: only the base moves. Both changed to different values: a conflict for that field, which is not written while the card's other fields sync.
+- **State, push:** done, blocked, started, reopened and cancelled set the card's state, as mapped above. A block reason is posted as a comment.
+- **State, pull:** Proposed and In Progress unblock or reopen the task. The blocked state blocks it with the reason `blocked in Azure`. Resolved and Completed mark the task done with a done event, without cascading; open subtasks are reported. Removed cancels it with a cancelled event. A card deleted or reassigned in Azure is shown, and the tk task is left alone. New cards assigned to you show as untracked.
+- **Conflicts:** `tk az sync --ours` or `--theirs` settles every conflicting field; `--ours=<field>` and `--theirs=<field>` (title, state, desc) settle one. Writes use a `test /rev` op so a concurrent Azure edit is caught.
+- **Display:** a dim Azure icon plus `#1234` on linked tasks in the board, `tk ui`, and the Windows app. Card numbers are shown; tk ids still never are. `gx` in `tk ui`, `tk az open [task]`, and clicking the chip in the Windows app open the card in the browser.
+
 ## Open questions
 
 1. Recurring tasks. Left out until a month of use shows you miss them.

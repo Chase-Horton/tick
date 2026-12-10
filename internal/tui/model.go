@@ -66,6 +66,7 @@ type Options struct {
 	Theme  theme.Theme
 	Linked string // the linked project's name, or ""
 	Editor func() ([]string, error)
+	Open   func(url string) error // opens a link in the browser, for gx
 	Now    func() time.Time
 }
 

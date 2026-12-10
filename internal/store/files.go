@@ -105,3 +105,59 @@ func textBelowHeading(b []byte) bool {
 	}
 	return false
 }
+
+// splitHeading cuts a task file after its first "# " line: head holds that
+// line and everything above it, body the rest. A file with no heading is all
+// body.
+func splitHeading(b []byte) (head, body []byte) {
+	for start := 0; start < len(b); {
+		end := bytes.IndexByte(b[start:], '\n')
+		if end < 0 {
+			end = len(b)
+		} else {
+			end += start + 1
+		}
+		if bytes.HasPrefix(b[start:end], []byte("# ")) {
+			return b[:end], b[end:]
+		}
+		start = end
+	}
+	return nil, b
+}
+
+// Body is the task file's text below its first "# " line, "" when the file
+// is missing.
+func (s *Store) Body(id ID) (string, error) {
+	b, err := os.ReadFile(s.TaskFile(id))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	_, body := splitHeading(b)
+	return string(body), err
+}
+
+// SetBody replaces the text below the task file's first "# " line, keeping
+// that line and everything above it.
+func (s *Store) SetBody(id ID, body string) error {
+	path := s.TaskFile(id)
+	b, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	head, _ := splitHeading(b)
+	if head == nil {
+		t, _, err := s.Task(id)
+		if err != nil {
+			return err
+		}
+		head = []byte("# " + t.Title + "\n")
+	}
+	if !bytes.HasSuffix(head, []byte("\n")) {
+		head = append(head, '\n')
+	}
+	out := append([]byte{}, head...)
+	if body = strings.TrimSpace(body); body != "" {
+		out = append(append(append(out, '\n'), body...), '\n')
+	}
+	return writeAtomic(path, out)
+}

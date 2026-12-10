@@ -61,15 +61,16 @@ func ParsePriority(s string) (Priority, bool) {
 type EventKind string
 
 const (
-	EvCreated  EventKind = "created"
-	EvRenamed  EventKind = "renamed"
-	EvMoved    EventKind = "moved"
-	EvStart    EventKind = "start"
-	EvStop     EventKind = "stop"
-	EvBlock    EventKind = "block"
-	EvUnblock  EventKind = "unblock"
-	EvDone     EventKind = "done"
-	EvReopened EventKind = "reopened"
+	EvCreated   EventKind = "created"
+	EvRenamed   EventKind = "renamed"
+	EvMoved     EventKind = "moved"
+	EvStart     EventKind = "start"
+	EvStop      EventKind = "stop"
+	EvBlock     EventKind = "block"
+	EvUnblock   EventKind = "unblock"
+	EvDone      EventKind = "done"
+	EvCancelled EventKind = "cancelled"
+	EvReopened  EventKind = "reopened"
 )
 
 type Date struct {

@@ -5,7 +5,7 @@ import { backlogGroups, dueChip, hm, long, nextWorkday, parseEstimate, projectSt
 const task = (p: Partial<Task>): Task => ({
   id: 'x', title: 'x', project: 'p', project_name: 'p', hue: 0, parent: null, parent_title: null, status: 'open', state: 'open',
   blocked_since: null, block_reason: null, priority: null, due: null, planned: null, tags: [], sequential: false, step: null,
-  has_text: false, estimate: null, logged_today: 0, logged_total: 0, children: [], completed: null, ...p,
+  has_text: false, estimate: null, logged_today: 0, logged_total: 0, children: [], completed: null, az: null, ...p,
 });
 
 describe('durations', () => {

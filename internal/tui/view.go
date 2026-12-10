@@ -294,6 +294,9 @@ func (m *Model) detailLine() string {
 	if ns := m.mention[n.ID]; len(ns) > 0 {
 		parts = append(parts, m.th.Fg(m.th.Dim).Render(fmt.Sprintf("%s %d notes", m.th.I(theme.Note), len(ns))))
 	}
+	if chip := m.p.AzChip(n); chip != "" {
+		parts = append(parts, chip)
+	}
 	return " " + strings.Join(parts, m.th.Fg(m.th.Faint).Render(" · "))
 }
 
@@ -338,6 +341,7 @@ var helpText = []struct{ keys, what string }{
 	{"J K > <", "move down or up, indent, outdent"},
 	{"m", "move to another project"},
 	{"e E", "open the file, open the running task's file"},
+	{"gx", "open the task's Azure Boards card"},
 	{"/ n N", "search, next, previous"},
 	{"q", "quit"},
 	{"projects pane", "o new, c rename, dd delete, J K reorder"},

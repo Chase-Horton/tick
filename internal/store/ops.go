@@ -18,8 +18,9 @@ type NewTask struct {
 	Planned     *Date
 	Estimate    *int // minutes
 	Tags        []string
-	Description string // written below the heading in the task's file
-	At          *int   // index among the siblings; nil adds at the end
+	Description string  // written below the heading in the task's file
+	At          *int    // index among the siblings; nil adds at the end
+	Card        *AzLink // links the new task to this card; its Task is filled in
 }
 
 // Add creates the task row, its created event and tasks/<id>.md together.
@@ -68,6 +69,13 @@ func (s *Store) Add(nt NewTask, now time.Time) (Task, error) {
 		}
 		if err := addEvent(tx, t.ID, now, EvCreated, ""); err != nil {
 			return false, err
+		}
+		if nt.Card != nil {
+			l := *nt.Card
+			l.Task = t.ID
+			if err := insertAzLink(tx, l); err != nil {
+				return false, err
+			}
 		}
 		file = s.TaskFile(t.ID)
 		return true, os.WriteFile(file, taskFileBody(t.Title, nt.Description), 0o644)
@@ -169,6 +177,36 @@ func (s *Store) Complete(id ID, now time.Time) (stopped *Session, completed []ID
 		return len(ids) > 0, nil
 	})
 	return stopped, completed, err
+}
+
+// Finish sets one task done or cancelled with a done or cancelled event,
+// leaving its subtasks as they are, and stops the timer if it runs on the
+// task itself. A task already at st is left alone.
+func (s *Store) Finish(id ID, st Status, now time.Time) (stopped *Session, err error) {
+	kind := map[Status]EventKind{StatusDone: EvDone, StatusCancelled: EvCancelled}[st]
+	if kind == "" {
+		return nil, fmt.Errorf("finish with status %q", st)
+	}
+	err = s.write(func(tx *sql.Tx) (bool, error) {
+		res, err := tx.Exec(`UPDATE tasks SET status = ? WHERE id = ? AND status != ?`, st, id, st)
+		if err != nil {
+			return false, err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			var n int
+			err := tx.QueryRow(`SELECT count(*) FROM tasks WHERE id = ?`, id).Scan(&n)
+			if err == nil && n == 0 {
+				err = fmt.Errorf("task %s: %w", id, ErrNotFound)
+			}
+			return false, err
+		}
+		if err := addEvent(tx, id, now, kind, ""); err != nil {
+			return false, err
+		}
+		stopped, err = stopIfRunning(tx, map[ID]bool{id: true}, now)
+		return true, err
+	})
+	return stopped, err
 }
 
 // Block sets status blocked with a block event holding the reason, and stops
@@ -357,6 +395,9 @@ func (s *Store) RemoveProject(name string) (Removed, error) {
 		if r.DayOrder, err = dayEntries(tx, r.Tasks); err != nil {
 			return false, err
 		}
+		if r.AzLinks, err = azLinksOf(tx, r.Tasks); err != nil {
+			return false, err
+		}
 		rows, err := tx.Query(`SELECT id, title, created FROM notes WHERE project = ?`, p.ID)
 		if err != nil {
 			return false, err
@@ -374,7 +415,7 @@ func (s *Store) RemoveProject(name string) (Removed, error) {
 		if _, err := tx.Exec(`PRAGMA defer_foreign_keys = ON`); err != nil {
 			return false, err
 		}
-		for _, q := range []string{`DELETE FROM tasks WHERE project = ?`, `DELETE FROM notes WHERE project = ?`, `DELETE FROM projects WHERE id = ?`} {
+		for _, q := range []string{`DELETE FROM az_links WHERE task IN (SELECT id FROM tasks WHERE project = ?)`, `DELETE FROM tasks WHERE project = ?`, `DELETE FROM notes WHERE project = ?`, `DELETE FROM projects WHERE id = ?`} {
 			if _, err := tx.Exec(q, p.ID); err != nil {
 				return false, err
 			}

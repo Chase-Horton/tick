@@ -17,6 +17,7 @@ type Removed struct {
 	Tasks    []Task
 	Notes    []Note
 	DayOrder []DayEntry // day plan entries of the removed tasks
+	AzLinks  []AzLink   // Azure Boards links of the removed tasks
 }
 
 // Delete removes a task and its subtree, moving their files to trash/ and
@@ -32,6 +33,9 @@ func (s *Store) Delete(id ID, now time.Time) (Removed, error) {
 		if r.DayOrder, err = dayEntries(tx, ts); err != nil {
 			return false, err
 		}
+		if r.AzLinks, err = azLinksOf(tx, ts); err != nil {
+			return false, err
+		}
 		ids := map[ID]bool{}
 		for _, t := range ts {
 			ids[t.ID] = true
@@ -43,6 +47,9 @@ func (s *Store) Delete(id ID, now time.Time) (Removed, error) {
 			return false, err
 		}
 		for _, t := range ts {
+			if _, err := tx.Exec(`DELETE FROM az_links WHERE task = ?`, t.ID); err != nil {
+				return false, err
+			}
 			if _, err := tx.Exec(`DELETE FROM tasks WHERE id = ?`, t.ID); err != nil {
 				return false, err
 			}
@@ -116,6 +123,11 @@ func (s *Store) Reinsert(r Removed) error {
 		}
 		for _, e := range r.DayOrder {
 			if _, err := tx.Exec(`INSERT INTO day_order (date, task, position) VALUES (?, ?, ?)`, e.Date.String(), e.Task, e.Position); err != nil {
+				return false, err
+			}
+		}
+		for _, l := range r.AzLinks {
+			if err := insertAzLink(tx, l); err != nil {
 				return false, err
 			}
 		}

@@ -43,6 +43,8 @@ export interface Task {
   logged_day?: number;
   /** backlog responses only */
   urgency?: number;
+  /** the linked Azure Boards card */
+  az: { card: number; url: string } | null;
 }
 
 export interface Timer {

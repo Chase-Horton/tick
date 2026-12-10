@@ -2,6 +2,7 @@ package board
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -114,6 +115,15 @@ func (p Painter) NotesChip(n *store.Node) string {
 	return p.fg(p.T.Dim).Render(p.T.I(theme.Notes))
 }
 
+// AzChip is a linked task's Azure Boards card, dim: the icon and #1234.
+func (p Painter) AzChip(n *store.Node) string {
+	l, ok := p.D.Az[n.ID]
+	if !ok {
+		return ""
+	}
+	return p.fg(p.T.Dim).Render(p.T.I(theme.Azure) + " #" + strconv.Itoa(l.Card))
+}
+
 // StoppedLabel is "blocked 3d", with " · reason" dimmed when there is one.
 func (p Painter) StoppedLabel(n *store.Node) string {
 	label := "blocked"
@@ -173,15 +183,15 @@ func (p Painter) DoneWhen(n *store.Node) string {
 func (p Painter) LeafMeta(n *store.Node, after string) string {
 	switch {
 	case n.Status == store.StatusDone:
-		return Join(p.TimeChip(n), p.fg(p.T.DoneGreen).Render(p.DoneWhen(n)))
+		return Join(p.AzChip(n), p.TimeChip(n), p.fg(p.T.DoneGreen).Render(p.DoneWhen(n)))
 	case n.Status == store.StatusCancelled:
-		return p.fg(p.T.Dim).Render("cancelled")
+		return Join(p.AzChip(n), p.fg(p.T.Dim).Render("cancelled"))
 	case n.State.Stopped():
-		return Join(p.PriChip(n), p.NotesChip(n), p.TimeChip(n), p.StoppedLabel(n))
+		return Join(p.PriChip(n), p.NotesChip(n), p.AzChip(n), p.TimeChip(n), p.StoppedLabel(n))
 	case n.State == store.StateWaiting:
-		return p.fg(p.T.Dim).Render("after " + after)
+		return Join(p.AzChip(n), p.fg(p.T.Dim).Render("after "+after))
 	}
-	return Join(p.PriChip(n), p.DueChip(n), p.TagChips(n), p.NotesChip(n), p.TimeChip(n))
+	return Join(p.PriChip(n), p.DueChip(n), p.TagChips(n), p.NotesChip(n), p.AzChip(n), p.TimeChip(n))
 }
 
 func Join(parts ...string) string { return strings.Join(nonEmpty(parts...), "  ") }

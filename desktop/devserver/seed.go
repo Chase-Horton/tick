@@ -50,7 +50,8 @@ func seed(skew time.Duration) *Store {
 		t.Priority = "h"; t.Tags = []string{"backend"}; t.Due = day(1); t.Planned = day(0); t.Estimate = 45
 	})
 	text("a200", "Two refreshes in flight can both win. Reproduce with the parallel client test.\n")
-	add("a201", "p2", "", "Load test checkout", func(t *TaskRow) { t.Status = "blocked"; t.Estimate = 90 })
+	s.Tasks["a200"].Az = &AzJSON{4301, "https://dev.azure.com/acme/Shop/_workitems/edit/4301"}
+	add("a201", "p2", "", "Load test checkout", func(t *TaskRow) { t.Status = "blocked"; t.Estimate = 90; t.Az = &AzJSON{4302, "https://dev.azure.com/acme/Shop/_workitems/edit/4302"} })
 	add("a202", "p2", "", "Upgrade Go 1.25", func(t *TaskRow) { t.Priority = "m"; t.Due = day(4); t.Estimate = 60 })
 	add("a203", "p2", "", "Rotate signing keys", func(t *TaskRow) { t.Planned = day(1); t.Estimate = 30; t.Tags = []string{"security"} })
 	add("a204", "p2", "", "Document webhooks", func(t *TaskRow) { t.Planned = day(2); t.Estimate = 60 })
