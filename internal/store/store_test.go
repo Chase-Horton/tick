@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 var est = time.FixedZone("EST", -5*3600)

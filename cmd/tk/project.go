@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 func (a *app) project(args []string) error {

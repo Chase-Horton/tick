@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 func TestNotesAndMentions(t *testing.T) {

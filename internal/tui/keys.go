@@ -10,8 +10,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"tk/internal/form"
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/form"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {

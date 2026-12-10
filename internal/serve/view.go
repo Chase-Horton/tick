@@ -5,8 +5,8 @@ import (
 	"sort"
 	"time"
 
-	"tk/internal/board"
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/board"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 // view is one consistent read of the store for a request.

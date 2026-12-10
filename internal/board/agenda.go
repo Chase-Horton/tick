@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"tk/internal/store"
-	"tk/internal/theme"
+	"github.com/Chase-Horton/tick/internal/store"
+	"github.com/Chase-Horton/tick/internal/theme"
 )
 
 // Leaf is a task without children, with its project and parent path.

@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 type Options struct {

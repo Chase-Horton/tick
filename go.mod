@@ -1,4 +1,4 @@
-module tk
+module github.com/Chase-Horton/tick
 
 go 1.26.0
 

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 func TestParseEstimate(t *testing.T) {

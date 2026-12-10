@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"tk/internal/serve"
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/serve"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 // serve runs the API on 127.0.0.1. The token lives next to config.toml, where

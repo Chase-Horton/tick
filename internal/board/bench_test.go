@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"tk/internal/board"
-	"tk/internal/store"
-	"tk/internal/theme"
+	"github.com/Chase-Horton/tick/internal/board"
+	"github.com/Chase-Horton/tick/internal/store"
+	"github.com/Chase-Horton/tick/internal/theme"
 )
 
 // BenchmarkBoard renders the perf data set: TK_PERF_DIR=bin/perf-data (make perf writes it).

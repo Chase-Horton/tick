@@ -11,8 +11,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"tk/internal/store"
-	"tk/internal/theme"
+	"github.com/Chase-Horton/tick/internal/store"
+	"github.com/Chase-Horton/tick/internal/theme"
 )
 
 type Field int

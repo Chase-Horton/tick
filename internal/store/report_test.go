@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 func TestUrgencyOrder(t *testing.T) {

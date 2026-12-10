@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 // note writes a new project note in the editor. A file left as it was

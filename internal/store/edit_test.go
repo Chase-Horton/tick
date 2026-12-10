@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 func titles(t *testing.T, s *store.Store, project string) []string {

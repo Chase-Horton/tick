@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"tk/internal/serve"
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/serve"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 const token = "0123456789abcdef0123456789abcdef"

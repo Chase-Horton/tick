@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 // Data is one load of the database with everything a row needs, derived once.

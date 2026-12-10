@@ -12,10 +12,10 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"tk/internal/board"
-	"tk/internal/form"
-	"tk/internal/store"
-	"tk/internal/theme"
+	"github.com/Chase-Horton/tick/internal/board"
+	"github.com/Chase-Horton/tick/internal/form"
+	"github.com/Chase-Horton/tick/internal/store"
+	"github.com/Chase-Horton/tick/internal/theme"
 )
 
 type pane uint8

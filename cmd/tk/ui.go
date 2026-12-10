@@ -4,8 +4,8 @@ import (
 	"errors"
 	"os"
 
-	"tk/internal/theme"
-	"tk/internal/tui"
+	"github.com/Chase-Horton/tick/internal/theme"
+	"github.com/Chase-Horton/tick/internal/tui"
 )
 
 func (a *app) ui(args []string) error {

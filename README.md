@@ -5,9 +5,11 @@ A fast terminal todo tracker with a built-in timer. Tasks live in SQLite, each t
 ## Install
 
 ```sh
-go install ./cmd/tk        # puts tk in ~/go/bin
+go install github.com/Chase-Horton/tick/cmd/tk@latest   # puts tk in ~/go/bin
 tk --version
 ```
+
+Prebuilt binaries for Linux, macOS and Windows, and the Windows desktop app, are on the [releases page](https://github.com/Chase-Horton/tick/releases).
 
 Go 1.26 is required. Go downloads it automatically if an older Go is installed.
 

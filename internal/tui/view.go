@@ -8,9 +8,9 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"tk/internal/board"
-	"tk/internal/store"
-	"tk/internal/theme"
+	"github.com/Chase-Horton/tick/internal/board"
+	"github.com/Chase-Horton/tick/internal/store"
+	"github.com/Chase-Horton/tick/internal/theme"
 )
 
 // layout is the width of each pane; 0 hides it. Projects take 24 columns and

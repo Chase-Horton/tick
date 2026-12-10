@@ -14,8 +14,8 @@ import (
 
 	"github.com/charmbracelet/x/term"
 
-	"tk/internal/store"
-	"tk/internal/theme"
+	"github.com/Chase-Horton/tick/internal/store"
+	"github.com/Chase-Horton/tick/internal/theme"
 )
 
 var version = "0.2.0"

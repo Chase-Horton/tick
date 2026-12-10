@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"tk/internal/form"
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/form"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 // view is one load of the database with its trees, for listing and lookups.

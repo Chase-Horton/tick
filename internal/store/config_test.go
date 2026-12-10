@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 func TestLoadConfig(t *testing.T) {

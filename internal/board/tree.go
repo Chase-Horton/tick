@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"tk/internal/store"
-	"tk/internal/theme"
+	"github.com/Chase-Horton/tick/internal/store"
+	"github.com/Chase-Horton/tick/internal/theme"
 )
 
 func timeMinutes(m int) time.Duration { return time.Duration(m) * time.Minute }

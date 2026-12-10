@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"tk/internal/board"
-	"tk/internal/store"
-	"tk/internal/theme"
+	"github.com/Chase-Horton/tick/internal/board"
+	"github.com/Chase-Horton/tick/internal/store"
+	"github.com/Chase-Horton/tick/internal/theme"
 )
 
 // reportArgs is what every report shares: the filter, -A, and the loaded board data.

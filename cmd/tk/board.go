@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"tk/internal/board"
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/board"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 // board prints a layout: "" is the one named in config.

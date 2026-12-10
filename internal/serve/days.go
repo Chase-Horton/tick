@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 // dates reads from and to (default today, to defaults to from), at most 93 days.

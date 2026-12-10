@@ -5,7 +5,7 @@ import (
 	"flag"
 	"fmt"
 
-	"tk/internal/store"
+	"github.com/Chase-Horton/tick/internal/store"
 )
 
 func (a *app) start(args []string) error {
