@@ -570,3 +570,41 @@ When the stream drops, the app shows a slim banner reading **tk serve is offline
 7. **Done tasks on Today.** Sunsama keeps them in place, dimmed. Recommendation: sink them under a Done divider, as drawn above.
 8. **Default view.** Today or Board on launch? Recommendation: Today, as Sunsama does, because Board needs a wide window.
 9. **Server port and token.** Recommendation: fixed port `7878`, overridable in `config.toml`, with a token file created by `tk serve` on first run.
+
+## Decisions
+
+These were settled while building the app against the fake server in `desktop/devserver/`. The real `tk serve` must match them, or the app's typed client in `desktop/frontend/src/lib/api.ts` must change with it.
+
+### Units and shapes
+
+1. **Units.** `estimate` is minutes. `logged_today`, `logged_total`, `logged_day`, every `logged` field, and the `workload` numbers are seconds. The workload threshold is minutes.
+2. **Task fields.** Tasks also carry `project_name`, `hue` (0 to 7, the project's palette slot), and `completed` (date or null). Tree responses add `depth`. Day responses add `logged_day`. Backlog responses add `urgency`.
+3. **Days.** `GET /days?from=&to=` returns `{today, now, threshold, days}`. `today` and `now` are the server's clock, and the app uses them rather than the Windows clock. Each day is `{date, tasks, done, breadcrumbs: [{task, logged}], planned, shutdown, workload: {logged, estimate, remaining}}`. Open tasks are listed only on today and later days. Today also lists open tasks planned for an earlier day, which is the rollover. Past days list done tasks and breadcrumbs only. Today's view calls `/days?from=d&to=d` rather than a separate `/days/{date}`.
+4. **Day order.** `PUT /days/{date}/order` takes a bare JSON array of task ids.
+5. **Timer.** `GET /timer` returns `{task, started}` or `null`. `POST /timer/start {task}` returns the same shape, plus `warning` when the task is waiting.
+6. **409 bodies.** Starting an unordered group, or completing a parent with open subtasks, returns `{error, children}`, where `children` is a list of tasks. A stale file save returns `{error, text, version}` with the disk copy, so the conflict bar can reload without another request.
+7. **Tree.** `GET /projects/{id}/tree?done=` returns `{project, tasks}` with `tasks` flat in depth-first order and a `depth` on each.
+8. **Task detail.** `GET /tasks/{id}` returns `{task, children, chain: [{id, title}], events: [{at, kind, detail}], days: [{date, logged}]}`.
+9. **Review.** `GET /days/{date}/review` returns `{date, worked: [{task, logged}], missed, total, estimate, by_project: [{project, name, hue, logged}]}`.
+10. **Time.** `GET /time?from=&to=` returns `{total, daily_avg, done, estimated, days: [{date, by_project, estimate}], projects: [{project, name, hue, logged, groups: [{task, title, logged}]}]}`. `groups` are the top-level tasks, with descendant time summed in.
+11. **Projects.** `GET /projects` returns `{id, name, position, hue, open, total, red, logged}` per project.
+12. **Dates in writes.** `planned` and `due` in `PATCH /tasks/{id}` accept the same words as the CLI (`today`, `tomorrow`, `fri`, `+3d`) as well as ISO dates. The server parses them. `null` clears.
+13. **Create.** `POST /tasks {text, project?, parent?, planned?, position?}`. `text` carries directives (`!h`, `due:fri`, `@tomorrow`, `#tag`, `-p project`, `~45m`), parsed by the server as in `tk add`.
+14. **Stream events.** Each event is `{seq, kind, task?, note?, project?, date?}`. Kinds are `task`, `timer`, `order`, `day`, `project`, `file`, `note`, `ui`, `undo`, and `reset`. A `file` event names the task or the note whose file changed. The app refetches every query on `undo`, `reset`, and reconnect.
+15. **ui_state keys.** `workload_threshold` (minutes, default 360), `planning_time` and `shutdown_time` (`HH:MM`), `theme` (`light` or `dark`, absent means follow Windows), `focus_on_start` (`0` turns it off), and `planned:<date>` and `shutdown:<date>` for the ritual flags. `GET /ui/{key}` returns `{value}`.
+
+### Transport
+
+16. **The token never reaches the page.** The Wails app serves the frontend and proxies `/api/*` to `tk serve`, adding the bearer token in Go. WebView2 buffers responses from that proxy, so the stream cannot pass through it. A Go bridge reads `/stream` and re-emits each event as a Wails event (`tk:event`, `tk:online`). In a plain browser, for development, the page reads `/stream` with `fetch` instead.
+17. **Token discovery.** In order: `TK_TOKEN`, `TK_TOKEN_FILE`, `\\wsl.localhost\*\home\*\.config\tk\serve.token`, the same under `\\wsl$`, `wsl.exe -e sh -c 'cat ~/.config/tk/serve.token'`, then `~/.config/tk/serve.token`. `TK_SERVE_URL` overrides `http://127.0.0.1:7878`.
+18. **Writes while offline.** The app refuses writes while the stream is down and says so in a toast, rather than queueing them.
+19. **Mentions.** A note stores a mention as `^` followed by the task id. The editor shows a chip with the title and keeps the ids in a side list, so no id appears on screen.
+
+### Where the app departs from this document
+
+20. **Theme follows Windows.** The build brief overrides "dark by default". `Shift+L` toggles and saves the choice to `ui_state`.
+21. **Icons and type.** Lucide icons, Inter for text, and JetBrains Mono for numbers, chips, and the editor, all bundled. The brief overrides the Nerd Font glyphs. Status shapes match the board: circle, check, play, hourglass, alert.
+22. **Surfaces and motion.** The brief asks for layered translucent surfaces, soft resting shadows, and spring motion. Shadows show at rest, not only on hover and drag, and drag lift, drops, and sheets use springs. Everything falls back to instant changes under `prefers-reduced-motion`.
+23. **Row wrapping.** Today rows wrap their chips under the title when the list is narrower than 720 px, not 900 px. At 900 px there was still room for every chip on one line.
+24. **Keys are case-sensitive.** The table above writes letters in capitals, but `B` and `Shift+B`, `S` and `s`, `C` and `c` collide if read loosely. The app reads them so: `s` starts the timer and `Shift+S` plans for today. `c` completes outside Projects and renames inside it. `b` blocks or unblocks, and `Shift+B` toggles the Backlog panel, so the Backlog view has no letter (it is one click in the nav). `d` pushes to the next workday after a 400 ms pause, and `dd` deletes. `o` opens Shutdown except in Projects, where it adds a sibling.
+25. **Close while the timer runs.** Closing the window hides it to the tray while a timer runs, so the tray keeps the running task in reach. With no timer, closing quits.

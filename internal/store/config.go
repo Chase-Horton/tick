@@ -3,9 +3,11 @@ package store
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -14,6 +16,30 @@ import (
 type Config struct {
 	Dir   string
 	Links map[string]string // folder path (absolute or ~) to project name
+	UI    UI
+	Serve Serve
+}
+
+// UI holds the [ui] keys, validated and defaulted at load.
+type UI struct {
+	Board string // tree | agenda
+	Theme string // rich | ansi
+	Icons string // nerd | plain
+}
+
+// Serve holds the [serve] keys.
+type Serve struct {
+	Port int // default 7878
+}
+
+var uiChoices = []struct {
+	key     string
+	field   func(*UI) *string
+	choices []string // the first is the default
+}{
+	{"board", func(u *UI) *string { return &u.Board }, []string{"tree", "agenda"}},
+	{"theme", func(u *UI) *string { return &u.Theme }, []string{"rich", "ansi"}},
+	{"icons", func(u *UI) *string { return &u.Icons }, []string{"nerd", "plain"}},
 }
 
 func ConfigPath() (string, error) {
@@ -33,11 +59,33 @@ func LoadConfig() (Config, error) {
 	var file struct {
 		Dir   string            `toml:"dir"`
 		Links map[string]string `toml:"links"`
+		UI    struct {
+			Board string `toml:"board"`
+			Theme string `toml:"theme"`
+			Icons string `toml:"icons"`
+		} `toml:"ui"`
+		Serve struct {
+			Port int `toml:"port"`
+		} `toml:"serve"`
 	}
 	if _, err := toml.DecodeFile(path, &file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return c, err
 	}
 	c.Dir, c.Links = file.Dir, file.Links
+	c.UI = UI(file.UI)
+	for _, k := range uiChoices {
+		v := k.field(&c.UI)
+		if *v == "" {
+			*v = k.choices[0]
+		}
+		if !slices.Contains(k.choices, *v) {
+			return c, fmt.Errorf("[ui] %s = %q, want one of %s", k.key, *v, strings.Join(k.choices, ", "))
+		}
+	}
+	c.Serve.Port = file.Serve.Port
+	if c.Serve.Port == 0 {
+		c.Serve.Port = 7878
+	}
 	if dir := os.Getenv("TK_DIR"); dir != "" {
 		c.Dir = dir
 	}

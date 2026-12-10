@@ -205,8 +205,8 @@ func TestDeletedTaskTimeSurvives(t *testing.T) {
 	s.Start(keep, at("2026-12-09 09:00"))
 	s.Start(gone, at("2026-12-09 10:00"))
 	s.Stop(at("2026-12-09 10:20"))
-	if n, err := s.RemoveProject("gone"); n != 1 || err != nil {
-		t.Fatalf("remove = %d, %v", n, err)
+	if r, err := s.RemoveProject("gone"); len(r.Tasks) != 1 || err != nil {
+		t.Fatalf("remove = %d, %v", len(r.Tasks), err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "trash", string(gone)+".md")); err != nil {
 		t.Errorf("task file not moved to trash: %v", err)
@@ -282,7 +282,7 @@ func TestBlockedAndWaiting(t *testing.T) {
 		t.Errorf("API unblocked: %v red=%v", got, pt.Red)
 	}
 
-	if _, err := s.Complete(ids["API endpoints"], at("2026-12-09 11:00")); err != nil {
+	if _, _, err := s.Complete(ids["API endpoints"], at("2026-12-09 11:00")); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = states(t, s)
@@ -306,7 +306,7 @@ func TestBlockStopsRunningTimer(t *testing.T) {
 func TestCompleteParentCompletesSubtree(t *testing.T) {
 	s, ids := exampleTree(t)
 	s.Start(ids["Auth"], at("2026-12-09 09:00"))
-	stopped, err := s.Complete(ids["Backend"], at("2026-12-09 09:30"))
+	stopped, _, err := s.Complete(ids["Backend"], at("2026-12-09 09:30"))
 	if err != nil || stopped == nil {
 		t.Fatalf("stopped = %+v, %v", stopped, err)
 	}

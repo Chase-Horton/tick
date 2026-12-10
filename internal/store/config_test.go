@@ -98,3 +98,23 @@ func TestLinks(t *testing.T) {
 		t.Errorf("other keys must survive a links rewrite:\n%s", b)
 	}
 }
+
+func TestUIConfig(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	path, _ := store.ConfigPath()
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	cfg, err := store.LoadConfig()
+	if err != nil || cfg.UI != (store.UI{Board: "tree", Theme: "rich", Icons: "nerd"}) {
+		t.Errorf("defaults = %+v, %v", cfg.UI, err)
+	}
+	os.WriteFile(path, []byte("[ui]\nboard = \"agenda\"\ntheme = \"ansi\"\nicons = \"plain\"\n"), 0o644)
+	if cfg, err = store.LoadConfig(); err != nil || cfg.UI != (store.UI{Board: "agenda", Theme: "ansi", Icons: "plain"}) {
+		t.Errorf("set = %+v, %v", cfg.UI, err)
+	}
+	os.WriteFile(path, []byte("[ui]\nboard = \"kanban\"\n"), 0o644)
+	if _, err = store.LoadConfig(); err == nil || !strings.Contains(err.Error(), "tree, agenda") {
+		t.Errorf("bad board error = %v", err)
+	}
+}

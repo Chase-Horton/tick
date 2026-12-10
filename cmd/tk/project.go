@@ -70,10 +70,11 @@ func (a *app) removeProject(name string, yes bool) error {
 			return nil
 		}
 	}
-	n, err := a.st.RemoveProject(name)
+	r, err := a.st.RemoveProject(name)
 	if err != nil {
 		return err
 	}
+	n := len(r.Tasks)
 	if err := a.relink(name, ""); err != nil {
 		return err
 	}

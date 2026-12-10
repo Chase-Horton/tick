@@ -1,0 +1,24 @@
+ » NOW  ▶ Wireframes  ◆ website-launch › Frontend  ·  step 1 of 2  ·  ↑ med            ◷ 0:42 today 
+
+! Overdue  1 ───────────────────────────────────────────────────────────────────────────────────────
+  ○ Write launch email  ↓  # comms  1d late                                       ▍◆ website-launch 
+
+☼ Today  2 ─────────────────────────────────────────────────────────────────────────────────────────
+  ○ Review analytics plan  # data  today                                          ▍◆ website-launch 
+  ✔ Rate limiter  Backend  ◷ 1:05  done                                           ▍◆ website-launch 
+
+▦ This week  1 ─────────────────────────────────────────────────────────────────────────────────────
+  ○ Fix token refresh race  ⇈  # backend  ≣  tomorrow                             ▍◆ acme-api       
+
+▤ Later  8 ─────────────────────────────────────────────────────────────────────────────────────────
+  ⊘ API endpoints  Backend  ⇈  ≣  blocked 3d · waiting on business sign-off       ▍◆ website-launch 
+  ⊘ Load test checkout  blocked 6d · staging env down                             ▍◆ acme-api       
+  ○ Token refresh  Backend › Auth  ↑                                              ▍◆ website-launch 
+  ○ Login  Backend › Auth                                                         ▍◆ website-launch 
+  ○ Upgrade Go to 1.25  # chore                                                   ▍◆ acme-api       
+  ○ Book dentist                                                                  ▍◇ inbox          
+  ○ Read Bubble Tea docs  # learning                                              ▍◇ inbox          
+  ⧗ Build pages  Frontend  after Wireframes                                       ▍◆ website-launch 
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+✔ 1 done · ▶ 1 running · ○ 9 open · ⊘ 2 blocked · ◉ 1 overdue                           ◷ 1:47 today

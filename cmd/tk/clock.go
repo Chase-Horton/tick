@@ -4,7 +4,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"time"
 
 	"tk/internal/store"
 )
@@ -110,60 +109,11 @@ func (a *app) status(args []string) error {
 	if t, name, err := a.st.Task(r.Task); err == nil {
 		title, project = t.Title, name
 	}
-	elapsed := hm(a.now.Sub(r.Start))
+	elapsed := store.HM(a.now.Sub(r.Start))
 	if *short {
 		fmt.Fprintf(a.out, "%s %s\n", truncate(title, 14), elapsed)
 		return nil
 	}
 	fmt.Fprintf(a.out, "%s (%s)  %s since %s\n", title, project, elapsed, r.Start.In(a.now.Location()).Format("15:04"))
-	return nil
-}
-
-func (a *app) timeReport(args []string) error {
-	fs := flag.NewFlagSet("time", flag.ContinueOnError)
-	week := fs.Bool("week", false, "")
-	month := fs.Bool("month", false, "")
-	byName := fs.String("by", "project", "")
-	if pos, err := parseArgs(fs, args); err != nil || len(pos) > 0 || *week && *month {
-		return errors.New("usage: tk time [--week|--month] [--by task|project|day]")
-	}
-	by, ok := map[string]store.By{"task": store.ByTask, "project": store.ByProject, "day": store.ByDay}[*byName]
-	if !ok {
-		return fmt.Errorf("--by takes task, project or day, not %q", *byName)
-	}
-	y, m, d := a.now.Date()
-	loc := a.now.Location()
-	from := time.Date(y, m, d, 0, 0, 0, 0, loc)
-	to := from.AddDate(0, 0, 1)
-	label := from.Format("Mon 2006-01-02")
-	switch {
-	case *week:
-		from = from.AddDate(0, 0, -(int(from.Weekday())+6)%7)
-		to = from.AddDate(0, 0, 7)
-		label = "week of " + from.Format("2006-01-02")
-	case *month:
-		from = time.Date(y, m, 1, 0, 0, 0, 0, loc)
-		to = from.AddDate(0, 1, 0)
-		label = from.Format("January 2006")
-	}
-	v, err := a.load()
-	if err != nil {
-		return err
-	}
-	rows := store.TimeReport(v.Clock.Sessions, v.Owners(), from, to, by, a.now)
-	fmt.Fprintln(a.out, a.paint("1", label))
-	var total time.Duration
-	for _, r := range rows {
-		key := r.Key
-		if by == store.ByTask {
-			key = "(deleted)"
-			if t, ok := v.Find(store.ID(r.Key)); ok {
-				key = t.Title
-			}
-		}
-		fmt.Fprintf(a.out, "%7s  %s\n", hm(r.Dur), key)
-		total += r.Dur
-	}
-	fmt.Fprintf(a.out, "%7s  %s\n", hm(total), a.paint("1", "total"))
 	return nil
 }

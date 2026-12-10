@@ -14,6 +14,7 @@ type Snapshot struct {
 	Tasks     []Task
 	Clock     Clock
 	BlockedAt map[ID]time.Time // latest block event per task
+	Reason    map[ID]string    // its detail, the block reason
 	DoneAt    map[ID]time.Time // latest done event per task
 }
 
@@ -38,7 +39,7 @@ func (s *Store) read(fn func(q querier) (*Snapshot, error)) (*Snapshot, error) {
 }
 
 func load(q querier, project ID) (*Snapshot, error) {
-	sn := &Snapshot{BlockedAt: map[ID]time.Time{}, DoneAt: map[ID]time.Time{}}
+	sn := &Snapshot{BlockedAt: map[ID]time.Time{}, Reason: map[ID]string{}, DoneAt: map[ID]time.Time{}}
 	var err error
 	if sn.Projects, err = readProjects(q); err != nil {
 		return nil, err
@@ -60,15 +61,16 @@ func load(q querier, project ID) (*Snapshot, error) {
 			return nil, err
 		}
 	}
-	rows, err := q.Query(`SELECT task, kind, max(seq), at FROM events WHERE kind IN ('block','done') GROUP BY task, kind`)
+	// SQLite fills bare columns from the row holding max(seq).
+	rows, err := q.Query(`SELECT task, kind, max(seq), at, detail FROM events WHERE kind IN ('block','done') GROUP BY task, kind`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var id, kind, at string
+		var id, kind, at, detail string
 		var seq int64
-		if err := rows.Scan(&id, &kind, &seq, &at); err != nil {
+		if err := rows.Scan(&id, &kind, &seq, &at, &detail); err != nil {
 			return nil, err
 		}
 		t, err := time.Parse(time.RFC3339, at)
@@ -76,7 +78,7 @@ func load(q querier, project ID) (*Snapshot, error) {
 			return nil, err
 		}
 		if EventKind(kind) == EvBlock {
-			sn.BlockedAt[ID(id)] = t
+			sn.BlockedAt[ID(id)], sn.Reason[ID(id)] = t, detail
 		} else {
 			sn.DoneAt[ID(id)] = t
 		}
@@ -146,7 +148,7 @@ func readProjects(q querier) ([]Project, error) {
 	return ps, rows.Err()
 }
 
-const taskCols = `id, project, coalesce(parent, ''), position, sequential, title, status, coalesce(priority, ''), due, planned, tags, created`
+const taskCols = `id, project, coalesce(parent, ''), position, sequential, title, status, coalesce(priority, ''), due, planned, estimate, tags, created`
 
 func readTasks(q querier, where string, args ...any) ([]Task, error) {
 	rows, err := q.Query(`SELECT `+taskCols+` FROM tasks `+where, args...)
@@ -160,13 +162,18 @@ func readTasks(q querier, where string, args ...any) ([]Task, error) {
 		var t Task
 		var id, project, parent, status, priority, tags, created string
 		var due, planned sql.NullString
+		var estimate sql.NullInt64
 		var position, sequential int64
-		if err := rows.Scan(&id, &project, &parent, &position, &sequential, &t.Title, &status, &priority, &due, &planned, &tags, &created); err != nil {
+		if err := rows.Scan(&id, &project, &parent, &position, &sequential, &t.Title, &status, &priority, &due, &planned, &estimate, &tags, &created); err != nil {
 			return nil, err
 		}
 		t.ID, t.Project, t.Parent, t.Status, t.Priority = ID(id), ID(project), ID(parent), Status(status), Priority(priority)
 		t.Position, t.Sequential = int(position), sequential != 0
 		t.Due, t.Planned = dateOrNil(due), dateOrNil(planned)
+		if estimate.Valid {
+			m := int(estimate.Int64)
+			t.Estimate = &m
+		}
 		t.Tags = strings.Fields(tags)
 		t.Created, _ = time.Parse(time.RFC3339, created)
 		ts = append(ts, t)

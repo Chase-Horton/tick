@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -17,8 +16,10 @@ type NewTask struct {
 	Priority    Priority
 	Due         *Date
 	Planned     *Date
+	Estimate    *int // minutes
 	Tags        []string
 	Description string // written below the heading in the task's file
+	At          *int   // index among the siblings; nil adds at the end
 }
 
 // Add creates the task row, its created event and tasks/<id>.md together.
@@ -27,7 +28,7 @@ func (s *Store) Add(nt NewTask, now time.Time) (Task, error) {
 	var file string
 	err := s.write(func(tx *sql.Tx) (bool, error) {
 		t = Task{Parent: nt.Parent, Title: nt.Title, Status: StatusOpen, Priority: nt.Priority,
-			Due: nt.Due, Planned: nt.Planned, Tags: nt.Tags, Created: now}
+			Due: nt.Due, Planned: nt.Planned, Estimate: nt.Estimate, Tags: nt.Tags, Created: now}
 		if nt.Parent != "" {
 			if err := tx.QueryRow(`SELECT project FROM tasks WHERE id = ?`, nt.Parent).Scan(&t.Project); err != nil {
 				return false, notFound(err, "task "+string(nt.Parent))
@@ -47,11 +48,20 @@ func (s *Store) Add(nt NewTask, now time.Time) (Task, error) {
 		if t.Priority != NoPriority {
 			prio = string(t.Priority)
 		}
-		_, err = tx.Exec(`INSERT INTO tasks (id, project, parent, position, title, status, priority, due, planned, tags, created)
-			VALUES (?, ?, ?, (SELECT count(*) FROM tasks WHERE project = ?2 AND parent IS ?3), ?, 'open', ?, ?, ?, ?, ?)`,
-			t.ID, t.Project, nullID(t.Parent), t.Title, prio, dateArg(t.Due), dateArg(t.Planned), strings.Join(t.Tags, " "), stamp(now))
+		_, err = tx.Exec(`INSERT INTO tasks (id, project, parent, position, title, status, priority, due, planned, estimate, tags, created)
+			VALUES (?, ?, ?, (SELECT count(*) FROM tasks WHERE project = ?2 AND parent IS ?3), ?, 'open', ?, ?, ?, ?, ?, ?)`,
+			t.ID, t.Project, nullID(t.Parent), t.Title, prio, dateArg(t.Due), dateArg(t.Planned), intArg(t.Estimate), strings.Join(t.Tags, " "), stamp(now))
 		if err != nil {
 			return false, err
+		}
+		if nt.At != nil {
+			if _, err := tx.Exec(`UPDATE tasks SET position = position + 1 WHERE project = ? AND parent IS ? AND position >= ?`,
+				t.Project, nullID(t.Parent), *nt.At); err != nil {
+				return false, err
+			}
+			if _, err := tx.Exec(`UPDATE tasks SET position = ? WHERE id = ?`, *nt.At, t.ID); err != nil {
+				return false, err
+			}
 		}
 		if err := renumber(tx, t.Project, t.Parent); err != nil {
 			return false, err
@@ -66,6 +76,13 @@ func (s *Store) Add(nt NewTask, now time.Time) (Task, error) {
 		os.Remove(file)
 	}
 	return t, err
+}
+
+func intArg(n *int) any {
+	if n == nil {
+		return nil
+	}
+	return *n
 }
 
 func nullID(id ID) any {
@@ -121,8 +138,9 @@ func subtree(tx *sql.Tx, id ID) ([]Task, error) {
 }
 
 // Complete marks id and its active descendants done, writing a done event for
-// each, and stops the timer if it runs on one of them.
-func (s *Store) Complete(id ID, now time.Time) (stopped *Session, err error) {
+// each, and stops the timer if it runs on one of them. It returns the tasks it
+// completed, for undo.
+func (s *Store) Complete(id ID, now time.Time) (stopped *Session, completed []ID, err error) {
 	err = s.write(func(tx *sql.Tx) (bool, error) {
 		ts, err := subtree(tx, id)
 		if err != nil {
@@ -137,6 +155,7 @@ func (s *Store) Complete(id ID, now time.Time) (stopped *Session, err error) {
 				continue
 			}
 			ids[t.ID] = true
+			completed = append(completed, t.ID)
 			if _, err := tx.Exec(`UPDATE tasks SET status = 'done' WHERE id = ?`, t.ID); err != nil {
 				return false, err
 			}
@@ -149,7 +168,7 @@ func (s *Store) Complete(id ID, now time.Time) (stopped *Session, err error) {
 		}
 		return len(ids) > 0, nil
 	})
-	return stopped, err
+	return stopped, completed, err
 }
 
 // Block sets status blocked with a block event holding the reason, and stops
@@ -212,24 +231,70 @@ func (s *Store) ToggleSequential(id ID) (bool, error) {
 // Rename sets the title with a renamed event holding the old title, and makes
 // the file's first "# " line match.
 func (s *Store) Rename(id ID, title string, now time.Time) error {
+	return s.Update(id, Patch{Title: Some(title)}, now)
+}
+
+// Update applies a patch. A new title writes a renamed event and rewrites the
+// file's heading; other fields write no event.
+func (s *Store) Update(id ID, p Patch, now time.Time) error {
+	if p.Title.Set && strings.TrimSpace(p.Title.V) == "" {
+		return errors.New("a task needs a title")
+	}
 	return s.write(func(tx *sql.Tx) (bool, error) {
-		var old string
-		if err := tx.QueryRow(`SELECT title FROM tasks WHERE id = ?`, id).Scan(&old); err != nil {
-			return false, notFound(err, "task "+string(id))
+		ts, err := readTasks(tx, `WHERE id = ?`, id)
+		if err != nil || len(ts) == 0 {
+			return false, cmpErr(err, fmt.Errorf("task %s: %w", id, ErrNotFound))
 		}
-		if old == title {
+		old := ts[0]
+		var sets []string
+		var args []any
+		set := func(col string, v any) { sets, args = append(sets, col+" = ?"), append(args, v) }
+		renamed := p.Title.Set && p.Title.V != old.Title
+		if renamed {
+			set("title", p.Title.V)
+		}
+		if p.Priority.Set {
+			var v any
+			if p.Priority.V != NoPriority {
+				v = string(p.Priority.V)
+			}
+			set("priority", v)
+		}
+		if p.Due.Set {
+			set("due", dateArg(p.Due.V))
+		}
+		if p.Planned.Set {
+			set("planned", dateArg(p.Planned.V))
+		}
+		if p.Estimate.Set {
+			set("estimate", intArg(p.Estimate.V))
+		}
+		if p.Tags.Set {
+			set("tags", strings.Join(p.Tags.V, " "))
+		}
+		if p.Sequential.Set {
+			set("sequential", p.Sequential.V)
+		}
+		if len(sets) == 0 {
 			return false, nil
 		}
-		if _, err := tx.Exec(`UPDATE tasks SET title = ? WHERE id = ?`, title, id); err != nil {
+		res, err := tx.Exec(`UPDATE tasks SET `+strings.Join(sets, ", ")+` WHERE id = ?`, append(args, id)...)
+		if err != nil {
 			return false, err
 		}
-		if err := addEvent(tx, id, now, EvRenamed, old); err != nil {
-			return false, err
+		if n, _ := res.RowsAffected(); n == 0 {
+			return false, nil
 		}
-		if t, ok, err := s.FileTitle(id); err == nil && ok && t == title {
+		if !renamed {
 			return true, nil
 		}
-		return true, s.rewriteHeading(id, title)
+		if err := addEvent(tx, id, now, EvRenamed, old.Title); err != nil {
+			return false, err
+		}
+		if t, ok, err := s.FileTitle(id); err == nil && ok && t == p.Title.V {
+			return true, nil
+		}
+		return true, s.rewriteHeading(id, p.Title.V)
 	})
 }
 
@@ -273,47 +338,51 @@ func (s *Store) RenameProject(old, name string) error {
 	})
 }
 
-// RemoveProject deletes a project and its tasks, moving their files to
-// trash/<id>.md so no text is lost. Events stay, so logged time survives.
-func (s *Store) RemoveProject(name string) (removed int, err error) {
-	var ids []ID
-	err = s.write(func(tx *sql.Tx) (bool, error) {
-		var pid ID
-		if err := tx.QueryRow(`SELECT id FROM projects WHERE name = ?`, name).Scan(&pid); err != nil {
+// RemoveProject deletes a project with its tasks and notes, moving their
+// files to trash/ so no text is lost. Events stay, so logged time survives.
+// Reinsert undoes it.
+func (s *Store) RemoveProject(name string) (Removed, error) {
+	var r Removed
+	err := s.write(func(tx *sql.Tx) (bool, error) {
+		var p Project
+		if err := tx.QueryRow(`SELECT id, name, position FROM projects WHERE name = ?`, name).Scan(&p.ID, &p.Name, &p.Position); err != nil {
 			return false, notFound(err, "project "+name)
 		}
-		ts, err := readTasks(tx, `WHERE project = ?`, pid)
+		r.Project = &p
+		var err error
+		if r.Tasks, err = readTasks(tx, `WHERE project = ?`, p.ID); err != nil {
+			return false, err
+		}
+		sortParentsFirst(r.Tasks)
+		if r.DayOrder, err = dayEntries(tx, r.Tasks); err != nil {
+			return false, err
+		}
+		rows, err := tx.Query(`SELECT id, title, created FROM notes WHERE project = ?`, p.ID)
 		if err != nil {
 			return false, err
 		}
-		for _, t := range ts {
-			ids = append(ids, t.ID)
+		for rows.Next() {
+			var id, title, created string
+			if err := rows.Scan(&id, &title, &created); err != nil {
+				rows.Close()
+				return false, err
+			}
+			at, _ := time.Parse(time.RFC3339, created)
+			r.Notes = append(r.Notes, Note{ID(id), p.ID, title, at})
 		}
+		rows.Close()
 		if _, err := tx.Exec(`PRAGMA defer_foreign_keys = ON`); err != nil {
 			return false, err
 		}
 		for _, q := range []string{`DELETE FROM tasks WHERE project = ?`, `DELETE FROM notes WHERE project = ?`, `DELETE FROM projects WHERE id = ?`} {
-			if _, err := tx.Exec(q, pid); err != nil {
+			if _, err := tx.Exec(q, p.ID); err != nil {
 				return false, err
 			}
 		}
-		if err := renumberProjects(tx); err != nil {
-			return false, err
-		}
-		if len(ids) > 0 {
-			if err := os.MkdirAll(filepath.Dir(s.trashFile(ids[0])), 0o755); err != nil {
-				return false, err
-			}
-		}
-		return true, nil
+		return true, renumberProjects(tx)
 	})
 	if err != nil {
-		return 0, err
+		return r, err
 	}
-	for _, id := range ids {
-		if err := os.Rename(s.TaskFile(id), s.trashFile(id)); err != nil && !os.IsNotExist(err) {
-			return len(ids), err
-		}
-	}
-	return len(ids), nil
+	return r, s.moveFiles(r, true)
 }

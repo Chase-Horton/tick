@@ -83,7 +83,7 @@ func (a *app) pick(args []string) (*view, *store.Node, error) {
 	}
 	labels := make([]string, len(hits))
 	for i, h := range hits {
-		labels[i] = h.Title + "  " + a.paint("2", h.ProjectName)
+		labels[i] = h.Title + "  " + a.dim(h.ProjectName)
 	}
 	i, err := a.choose(labels)
 	if err != nil {
@@ -103,190 +103,13 @@ func (a *app) within(project, id store.ID) (*view, *store.Node, error) {
 func (a *app) chooseNode(v *view, ns []*store.Node) (*store.Node, error) {
 	labels := make([]string, len(ns))
 	for i, n := range ns {
-		labels[i] = n.Title + "  " + a.paint("2", v.names[n.Project])
+		labels[i] = n.Title + "  " + a.dim(v.names[n.Project])
 	}
 	i, err := a.choose(labels)
 	if err != nil {
 		return nil, err
 	}
 	return ns[i], nil
-}
-
-func (a *app) ls(args []string) error {
-	fs := flag.NewFlagSet("ls", flag.ContinueOnError)
-	all := fs.Bool("A", false, "")
-	fs.BoolVar(all, "all", false, "")
-	done := fs.Bool("d", false, "")
-	fs.BoolVar(done, "done", false, "")
-	pos, err := parseArgs(fs, args)
-	if err != nil {
-		return err
-	}
-	if len(pos) > 1 {
-		return errors.New("usage: tk ls [project] [-A] [-d]")
-	}
-	v, err := a.load()
-	if err != nil {
-		return err
-	}
-	spent := a.spent(v)
-	var sb strings.Builder
-	if len(pos) == 1 {
-		for _, pt := range v.trees {
-			if pt.Name == pos[0] {
-				a.writeProject(&sb, v, pt, spent, *done)
-				_, err = fmt.Fprint(a.out, sb.String())
-				return err
-			}
-		}
-		return fmt.Errorf("no project %q", pos[0])
-	}
-	focus, linked := a.linked()
-	if linked && !*all {
-		for _, pt := range v.trees {
-			if pt.Name == focus {
-				a.writeProject(&sb, v, pt, spent, *done)
-			}
-		}
-		for _, pt := range v.trees {
-			if pt.Name != focus {
-				a.writeSummary(&sb, pt)
-			}
-		}
-	} else {
-		for _, pt := range v.trees {
-			var body strings.Builder
-			a.writeTasks(&body, v, pt, spent, *done)
-			if body.Len() > 0 {
-				sb.WriteString(a.projectHead(pt) + "\n" + body.String())
-			}
-		}
-	}
-	_, err = fmt.Fprint(a.out, sb.String())
-	return err
-}
-
-func (a *app) projectHead(pt *store.ProjectTree) string {
-	if pt.Red {
-		return a.paint("1;31", pt.Name)
-	}
-	return a.paint("1", pt.Name)
-}
-
-func (a *app) writeProject(sb *strings.Builder, v *view, pt *store.ProjectTree, spent map[store.ID]time.Duration, done bool) {
-	sb.WriteString(a.projectHead(pt) + "\n")
-	a.writeTasks(sb, v, pt, spent, done)
-}
-
-func (a *app) writeSummary(sb *strings.Builder, pt *store.ProjectTree) {
-	open, total, blocked := 0, 0, 0
-	store.Walk(pt.Roots, func(n *store.Node, _ int) bool {
-		total++
-		if n.Status.Active() {
-			open++
-		}
-		if n.State.Stopped() {
-			blocked++
-		}
-		return true
-	})
-	line := a.projectHead(pt) + " " + a.paint("2", fmt.Sprintf("[%d/%d]", open, total))
-	if blocked > 0 {
-		line += " · " + a.paint("31", fmt.Sprintf("%d blocked", blocked))
-	}
-	sb.WriteString(line + "\n")
-}
-
-// spent sums each task's own sessions plus all its descendants'.
-func (a *app) spent(v *view) map[store.ID]time.Duration {
-	own := map[store.ID]time.Duration{}
-	for _, s := range v.Clock.Sessions {
-		end := a.now
-		if s.End != nil {
-			end = *s.End
-		}
-		own[s.Task] += end.Sub(s.Start)
-	}
-	total := map[store.ID]time.Duration{}
-	var sum func(n *store.Node) time.Duration
-	sum = func(n *store.Node) time.Duration {
-		d := own[n.ID]
-		for _, c := range n.Children {
-			d += sum(c)
-		}
-		total[n.ID] = d
-		return d
-	}
-	for _, pt := range v.trees {
-		for _, n := range pt.Roots {
-			sum(n)
-		}
-	}
-	return total
-}
-
-var marks = map[store.State]string{
-	store.StateOpen:      "☐",
-	store.StateBlocked:   "☐",
-	store.StateRed:       "☐",
-	store.StateDone:      "✔",
-	store.StateCancelled: "✖",
-	store.StateWaiting:   "⧗",
-}
-
-func (a *app) writeTasks(sb *strings.Builder, v *view, pt *store.ProjectTree, spent map[store.ID]time.Duration, done bool) {
-	var running store.ID
-	if v.Clock.Running != nil {
-		running = v.Clock.Running.Task
-	}
-	today := a.today()
-	store.Walk(pt.Roots, func(n *store.Node, depth int) bool {
-		if !n.Status.Active() && !done {
-			at, ok := v.DoneAt[n.ID]
-			if n.Status != store.StatusDone || !ok || store.DateOf(at.In(a.now.Location())) != today {
-				return false
-			}
-		}
-		mark, title := marks[n.State], n.Title
-		switch {
-		case n.ID == running:
-			mark = a.paint("32", "▶")
-		case n.State == store.StateWaiting:
-			mark, title = a.paint("2", mark), a.paint("2", title)
-		}
-		line := strings.Repeat("  ", depth+1) + mark + " " + title
-		if n.Sequential {
-			line += " " + a.paint("2", "seq")
-		}
-		if n.Priority != store.NoPriority {
-			line += "  " + a.paint(map[store.Priority]string{store.High: "31", store.Medium: "33", store.Low: "34"}[n.Priority], "!"+string(n.Priority))
-		}
-		if n.Due != nil {
-			code := "2"
-			if n.Status.Active() && n.Due.Before(today) {
-				code = "31"
-			}
-			line += "  " + a.paint(code, "due "+n.Due.String())
-		}
-		if n.Planned != nil {
-			line += "  " + a.paint("2", "@"+n.Planned.String())
-		}
-		for _, tag := range n.Tags {
-			line += "  " + a.paint("2", "#"+tag)
-		}
-		if d := spent[n.ID]; d >= time.Minute {
-			line += "  " + a.paint("36", hm(d))
-		}
-		if n.State.Stopped() {
-			label := "blocked"
-			if !n.Since.IsZero() { // zero when a blocked row has no block event
-				label += fmt.Sprintf(" %dd", today.DaysSince(store.DateOf(n.Since.In(a.now.Location()))))
-			}
-			line += "  " + a.paint("31", label)
-		}
-		sb.WriteString(line + "\n")
-		return true
-	})
 }
 
 func (a *app) add(args []string) error {
@@ -317,13 +140,13 @@ func (a *app) add(args []string) error {
 			return errors.New("a title cannot span lines")
 		}
 		for _, f := range strings.Fields(arg) {
-			if err := a.addToken(&nt, f, &words); err != nil {
+			if err := store.AddToken(&nt, f, a.today(), &words); err != nil {
 				return err
 			}
 		}
 	}
 	if len(words) == 0 {
-		return errors.New(`usage: tk add title words [-p proj] [-u parent] [!h|!m|!l] [due:<date>] [@<date>] [#tag]...`)
+		return errors.New(`usage: tk add title words [-p proj] [-u parent] [!h|!m|!l] [due:<date>] [@<date>] [est:<duration>] [#tag]...`)
 	}
 	nt.Title = strings.Join(words, " ")
 	if *parent != "" {
@@ -346,37 +169,6 @@ func (a *app) add(args []string) error {
 	return nil
 }
 
-func (a *app) addToken(nt *store.NewTask, f string, words *[]string) error {
-	date := func(s, tok string) (*store.Date, error) {
-		d, ok := store.ParseDate(s, a.today())
-		if !ok {
-			return nil, fmt.Errorf("bad date %q, want YYYY-MM-DD, today, tomorrow, a weekday or +Nd", tok)
-		}
-		return &d, nil
-	}
-	var err error
-	switch {
-	case strings.HasPrefix(f, "!") && len(f) == 2:
-		p, ok := store.ParsePriority(f[1:])
-		if !ok {
-			return fmt.Errorf("bad priority %q, want !h, !m or !l", f)
-		}
-		nt.Priority = p
-	case strings.HasPrefix(f, "due:"):
-		nt.Due, err = date(f[4:], f)
-	case strings.HasPrefix(f, "@") && len(f) > 1:
-		nt.Planned, err = date(f[1:], f)
-	case strings.HasPrefix(f, "#"):
-		if len(f) == 1 {
-			return errors.New("empty #tag")
-		}
-		nt.Tags = append(nt.Tags, f[1:])
-	default:
-		*words = append(*words, f)
-	}
-	return err
-}
-
 func (a *app) addForm(defProject string) error {
 	sn, err := a.st.Load()
 	if err != nil {
@@ -386,11 +178,11 @@ func (a *app) addForm(defProject string) error {
 	for i, p := range sn.Projects {
 		names[i] = p.Name
 	}
-	r, ok, err := form.Run(form.Input{Project: defProject, Projects: names, Today: a.today()})
+	r, ok, err := form.Run(form.Input{Fields: form.AddFields, Project: defProject, Projects: names, Today: a.today(), Theme: a.th})
 	if err != nil || !ok {
 		return err
 	}
-	nt := store.NewTask{Project: r.Project, Title: r.Name, Priority: r.Priority, Due: r.Due, Description: r.Description}
+	nt := store.NewTask{Project: r.Project, Title: r.Name, Priority: r.Priority, Due: r.Due, Estimate: r.Estimate, Description: r.Description}
 	if _, err := a.st.Add(nt, a.now); err != nil {
 		return err
 	}
@@ -426,7 +218,7 @@ func (a *app) done(args []string) error {
 			return nil
 		}
 	}
-	stopped, err := a.st.Complete(n.ID, a.now)
+	stopped, _, err := a.st.Complete(n.ID, a.now)
 	if err != nil {
 		return err
 	}
@@ -437,7 +229,7 @@ func (a *app) done(args []string) error {
 
 func (a *app) reportStop(s *store.Session) {
 	if s != nil {
-		fmt.Fprintf(a.out, "stopped %s after %s\n", a.title(s.Task), hm(s.End.Sub(s.Start)))
+		fmt.Fprintf(a.out, "stopped %s after %s\n", a.title(s.Task), store.HM(s.End.Sub(s.Start)))
 	}
 }
 
@@ -520,14 +312,8 @@ func (a *app) edit(args []string) error {
 	if err := a.st.EnsureTaskFile(n.Task); err != nil {
 		return err
 	}
-	editor, err := editorCommand()
-	if err != nil {
+	if err := a.openEditor(a.st.TaskFile(n.ID)); err != nil {
 		return err
-	}
-	cmd := exec.Command(editor[0], append(editor[1:], a.st.TaskFile(n.ID))...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("editor: %w", err)
 	}
 	title, ok, err := a.st.FileTitle(n.ID)
 	if err != nil || !ok || title == "" || title == n.Title {

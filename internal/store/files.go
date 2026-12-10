@@ -78,3 +78,30 @@ func (s *Store) rewriteHeading(id ID, title string) error {
 	}
 	return writeAtomic(path, append([]byte("# "+title+"\n"), b...))
 }
+
+// HasText reports whether the task's file has non-blank text below its first
+// heading. A file no longer than its heading line is skipped without a read.
+func (s *Store) HasText(t Task) bool {
+	path := s.TaskFile(t.ID)
+	st, err := os.Stat(path)
+	if err != nil || st.Size() <= int64(len("# "+t.Title)+2) {
+		return false
+	}
+	b, err := os.ReadFile(path)
+	return err == nil && textBelowHeading(b)
+}
+
+func textBelowHeading(b []byte) bool {
+	seen := false
+	for line := range bytes.Lines(b) {
+		line = bytes.TrimSpace(line)
+		if !seen && bytes.HasPrefix(line, []byte("# ")) {
+			seen = true
+			continue
+		}
+		if len(line) > 0 {
+			return true
+		}
+	}
+	return false
+}

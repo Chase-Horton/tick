@@ -1,0 +1,23 @@
+◆ website-launch ──────────────────────────────────────────────────────────────────── 1/8 ━━━━━━━━━━
+ ├─ ☰ Backend ◔ 1/4
+ │  ├─ ✔ Rate limiter  ◷ 1:05  today
+ │  ├─ ⊘ API endpoints  ⇈  ≣  blocked 3d · waiting on business sign-off
+ │  ╰─ ☰ Auth ○ 0/2
+ │     ├─ ○ Login
+ │     ╰─ ○ Token refresh  ↑
+ ├─ ≡ Frontend ○ 0/2
+ │  ├─ ①  ▶ Wireframes  ↑ ◷ 0:42 ◀ now
+ │  ╰─ ② ⧗ Build pages  after step 1
+ ├─ ○ Write launch email  ↓  1d late  # comms
+ ╰─ ○ Review analytics plan  today  # data
+
+◆ acme-api ────────────────────────────────────────────────────────────────────────── 0/3 ━━━━━━━━━━
+ ├─ ○ Fix token refresh race  ⇈  tomorrow  # backend  ≣
+ ├─ ○ Upgrade Go to 1.25  # chore
+ ╰─ ⊘ Load test checkout  blocked 6d · staging env down
+
+◇ inbox ───────────────────────────────────────────────────────────────────────────── 0/2 ━━━━━━━━━━
+ ├─ ○ Book dentist
+ ╰─ ○ Read Bubble Tea docs  # learning
+
+✔ 1 done · ▶ 1 running · ○ 9 open · ⊘ 2 blocked · ◉ 1 overdue                           ◷ 1:47 today

@@ -150,6 +150,7 @@ type Task struct {
 	Priority   Priority
 	Due        *Date
 	Planned    *Date
+	Estimate   *int // minutes
 	Tags       []string
 	Created    time.Time
 }
@@ -169,3 +170,59 @@ func ValidProjectName(s string) bool {
 
 // Weekday is the short day name, like "Fri".
 func (d Date) Weekday() string { return d.time().Weekday().String()[:3] }
+
+// ParseEstimate reads a duration in minutes: 90m, 90, 2h, 1h30, 1h30m or 1:30.
+func ParseEstimate(s string) (int, bool) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if h, m, ok := strings.Cut(s, ":"); ok {
+		hn, err1 := strconv.Atoi(h)
+		mn, err2 := strconv.Atoi(m)
+		if err1 != nil || err2 != nil || hn < 0 || mn < 0 || mn > 59 || len(m) != 2 {
+			return 0, false
+		}
+		return hn*60 + mn, hn*60+mn > 0
+	}
+	var mins int
+	if h, rest, ok := strings.Cut(s, "h"); ok {
+		hn, err := strconv.Atoi(h)
+		if err != nil || hn < 0 {
+			return 0, false
+		}
+		mins, s = hn*60, strings.TrimSuffix(rest, "m")
+		if s == "" {
+			return mins, mins > 0
+		}
+	} else {
+		s = strings.TrimSuffix(s, "m")
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 0 || s[0] == '+' {
+		return 0, false
+	}
+	return mins + n, mins+n > 0
+}
+
+// HM formats a duration as h:mm.
+func HM(d time.Duration) string {
+	m := int(d / time.Minute)
+	return fmt.Sprintf("%d:%02d", m/60, m%60)
+}
+
+// Opt is a field a Patch may set; Set false leaves it alone.
+type Opt[T any] struct {
+	Set bool
+	V   T
+}
+
+func Some[T any](v T) Opt[T] { return Opt[T]{true, v} }
+
+// Patch names the task fields an edit changes. A nil pointer value clears the field.
+type Patch struct {
+	Title      Opt[string]
+	Priority   Opt[Priority]
+	Due        Opt[*Date]
+	Planned    Opt[*Date]
+	Estimate   Opt[*int]
+	Tags       Opt[[]string]
+	Sequential Opt[bool]
+}

@@ -17,7 +17,7 @@ check() { # name, actual, expected
 keys() { tmux send-keys -t "$session" "$@"; sleep 0.15; }
 text() { tmux send-keys -t "$session" -l "$1"; sleep 0.15; }
 pane() { tmux capture-pane -p -t "$session" | sed '/^$/d'; }
-tasks() { "$tk" export | jq -c 'select(.table == "tasks") | {title, status, priority, due}'; }
+tasks() { "$tk" export | jq -c 'select(.table == "tasks") | {title, status, priority, due, estimate}'; }
 file_of() { cat "$TK_DIR/tasks/$("$tk" export | jq -r --arg t "$1" 'select(.table == "tasks" and .title == $t) | .id').md"; }
 form() { # starts a fresh form
   tmux kill-session -t "$session" 2>/dev/null || true
@@ -37,12 +37,14 @@ text "Write release notes"; keys Enter
 text "ac"; keys Tab; keys Enter
 text "cover the sqlite move"; keys Enter
 keys h; keys Enter
-text "fri"
+text "fri"; keys Enter
+text "1h30"
 pane
+check "estimate echoes as h:mm" "$(pane | grep '^estimate' | tr -s ' ')" "estimate 1h30 → 1:30"
 keys Enter; sleep 0.4
 pane
 check "confirmation line" "$(pane | tail -n 2 | head -n 1)" "added Write release notes (acme-api)"
-check "row" "$(tasks | tail -n 1)" "{\"title\":\"Write release notes\",\"status\":\"open\",\"priority\":\"h\",\"due\":\"$fri\"}"
+check "row" "$(tasks | tail -n 1)" "{\"title\":\"Write release notes\",\"status\":\"open\",\"priority\":\"h\",\"due\":\"$fri\",\"estimate\":90}"
 check "file holds heading and description" "$(file_of 'Write release notes')" "# Write release notes
 
 cover the sqlite move"

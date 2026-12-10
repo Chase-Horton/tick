@@ -1,0 +1,339 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+
+/* Direction A: a translucent (Mica) sidebar beside a raised content sheet.
+   Hues come from the terminal board's rich theme: Catppuccin Mocha in dark, Latte in light. */
+:root {
+  --font: 'Inter Variable', 'Segoe UI Variable', system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', 'Cascadia Mono', ui-monospace, monospace;
+  --r-sm: 8px;
+  --r: 10px;
+  --r-lg: 14px;
+  --spring: cubic-bezier(0.2, 0.9, 0.25, 1.15);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --nav-w: 240px;
+  --panel-w: 300px;
+  --rail-w: 48px;
+  color-scheme: light dark;
+}
+
+:root,
+[data-theme='light'] {
+  --backdrop: linear-gradient(125deg, #dde5f3 0%, #ebe6f2 50%, #f3ebe4 100%);
+  --nav-bg: rgba(255, 255, 255, 0.42);
+  --sheet: #fbfbfd;
+  --s1: #f4f4f7;
+  --s2: #ffffff;
+  --s3: #ececf1;
+  --hover: rgba(0, 0, 0, 0.045);
+  --press: rgba(0, 0, 0, 0.08);
+  --line: rgba(0, 0, 0, 0.085);
+  --line-strong: rgba(0, 0, 0, 0.14);
+  --text: #1d1d1f;
+  --sub: #4c4f69;
+  --dim: #8a8c9e;
+  --faint: #b9bbc8;
+  --accent: #fe640b;
+  --accent-ink: #ffffff;
+  --red: #d20f39;
+  --yellow: #c27c0e;
+  --green: #40a02b;
+  --done: #40a02b;
+  --blue: #1e66f5;
+  --select: rgba(30, 102, 245, 0.09);
+  --shadow-1: 0 0 0 0.5px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-2: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.07);
+  --shadow-3: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(0, 0, 0, 0.06), 0 24px 60px rgba(0, 0, 0, 0.18);
+  --scrim: rgba(28, 28, 40, 0.22);
+  --h0: #179299;
+  --h1: #8839ef;
+  --h2: #1e66f5;
+  --h3: #ea76cb;
+  --h4: #40a02b;
+  --h5: #209fb5;
+  --h6: #7287fd;
+  --h7: #dd7878;
+}
+
+[data-theme='dark'] {
+  --backdrop: linear-gradient(125deg, #161624 0%, #1d1828 50%, #1f1a1c 100%);
+  --nav-bg: rgba(20, 20, 32, 0.5);
+  --sheet: #1e1e2e;
+  --s1: #181825;
+  --s2: #262637;
+  --s3: #313244;
+  --hover: rgba(255, 255, 255, 0.045);
+  --press: rgba(255, 255, 255, 0.09);
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.13);
+  --text: #e6e9f5;
+  --sub: #bac2de;
+  --dim: #7f849c;
+  --faint: #585b70;
+  --accent: #fab387;
+  --accent-ink: #1e1e2e;
+  --red: #f38ba8;
+  --yellow: #f9e2af;
+  --green: #a6e3a1;
+  --done: #7fb77a;
+  --blue: #89b4fa;
+  --select: rgba(137, 180, 250, 0.1);
+  --shadow-1: 0 0 0 0.5px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 0 0 0.5px rgba(255, 255, 255, 0.07), 0 2px 4px rgba(0, 0, 0, 0.25), 0 10px 28px rgba(0, 0, 0, 0.35);
+  --shadow-3: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 4px 10px rgba(0, 0, 0, 0.35), 0 28px 70px rgba(0, 0, 0, 0.55);
+  --scrim: rgba(8, 8, 14, 0.5);
+  --h0: #94e2d5;
+  --h1: #cba6f7;
+  --h2: #89b4fa;
+  --h3: #f5c2e7;
+  --h4: #a6e3a1;
+  --h5: #74c7ec;
+  --h6: #b4befe;
+  --h7: #f2cdcd;
+}
+
+/* Inside Wails the window's Mica shows through the sidebar. */
+html.native body {
+  background: transparent;
+}
+html.native {
+  --backdrop: transparent;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--backdrop);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+  user-select: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  user-select: text;
+}
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--blue) 70%, transparent);
+  outline-offset: 1px;
+}
+::selection {
+  background: color-mix(in srgb, var(--blue) 30%, transparent);
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86em;
+  letter-spacing: -0.01em;
+}
+.dim {
+  color: var(--dim);
+}
+.hue {
+  color: var(--hue);
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--sub);
+  transition: background 120ms var(--ease), color 120ms var(--ease), transform 120ms var(--ease);
+}
+.btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.btn:active {
+  transform: scale(0.97);
+  background: var(--press);
+}
+.btn.primary {
+  background: var(--text);
+  color: var(--sheet);
+}
+.btn.primary:hover {
+  background: color-mix(in srgb, var(--text) 88%, transparent);
+}
+.btn.accent {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.btn.danger {
+  color: var(--red);
+}
+.btn.on {
+  background: var(--s2);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  color: var(--dim);
+  transition: background 120ms var(--ease), color 120ms var(--ease);
+}
+.icon-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--hover);
+}
+.seg .btn {
+  height: 26px;
+  padding: 0 10px;
+}
+
+/* Chips */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--c, var(--sub));
+  background: color-mix(in srgb, var(--c, var(--dim)) 14%, transparent);
+}
+.chip.plain {
+  background: none;
+  padding: 0 2px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 22px;
+  min-width: 44px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  color: var(--sub);
+  background: var(--hover);
+  white-space: nowrap;
+}
+.pill.running {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.pill.near {
+  background: color-mix(in srgb, var(--yellow) 22%, transparent);
+  color: var(--yellow);
+}
+.pill.over {
+  background: color-mix(in srgb, var(--red) 18%, transparent);
+  color: var(--red);
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+/* Drag and drop */
+.drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow: var(--shadow-3) !important;
+  border-radius: var(--r);
+  background: var(--s2);
+  opacity: 0.97;
+  will-change: transform;
+}
+.drag-source {
+  opacity: 0.35;
+}
+body.is-dragging,
+body.is-dragging * {
+  cursor: grabbing !important;
+}
+.drop-line {
+  position: fixed;
+  left: 0;
+  top: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent);
+  z-index: 999;
+  pointer-events: none;
+  display: none;
+  transition: transform 90ms var(--ease), width 90ms var(--ease);
+}
+.drop-outline {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+.drop-hot {
+  background: color-mix(in srgb, var(--blue) 12%, transparent) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+}

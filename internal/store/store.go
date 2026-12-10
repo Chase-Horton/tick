@@ -19,15 +19,11 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 1
+const schemaVersion = 3
 
-const schema = `
-CREATE TABLE projects (
-  id       TEXT PRIMARY KEY,
-  name     TEXT NOT NULL UNIQUE,
-  position INTEGER NOT NULL
-);
-CREATE TABLE tasks (
+// tasksTable is the tasks definition; the v2 migration rebuilds the table from
+// it so a migrated database lists columns in the same order as a fresh one.
+const tasksTable = `CREATE TABLE %s (
   id         TEXT PRIMARY KEY,
   project    TEXT NOT NULL REFERENCES projects(id),
   parent     TEXT REFERENCES tasks(id),
@@ -38,9 +34,19 @@ CREATE TABLE tasks (
   priority   TEXT CHECK (priority IN ('h','m','l')),
   due        TEXT,
   planned    TEXT,
+  estimate   INTEGER,
   tags       TEXT NOT NULL DEFAULT '',
   created    TEXT NOT NULL
 );
+`
+
+var schema = `
+CREATE TABLE projects (
+  id       TEXT PRIMARY KEY,
+  name     TEXT NOT NULL UNIQUE,
+  position INTEGER NOT NULL
+);
+` + fmt.Sprintf(tasksTable, "tasks") + `
 CREATE TABLE notes (
   id      TEXT PRIMARY KEY,
   project TEXT NOT NULL REFERENCES projects(id),
@@ -56,11 +62,36 @@ CREATE TABLE events (
   detail TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX events_kind ON events (kind, seq);
+CREATE TABLE day_order (
+  date     TEXT NOT NULL,
+  task     TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (date, task)
+);
 CREATE TABLE ui_state (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
 `
+
+// migrations[v] takes a database at user_version v to v+1. A new database
+// gets the full schema instead.
+var migrations = map[int]string{
+	1: fmt.Sprintf(tasksTable, "tasks_v2") + `
+INSERT INTO tasks_v2 (id, project, parent, position, sequential, title, status, priority, due, planned, tags, created)
+  SELECT id, project, parent, position, sequential, title, status, priority, due, planned, tags, created FROM tasks;
+DROP TABLE tasks;
+ALTER TABLE tasks_v2 RENAME TO tasks;
+`,
+	// The order of each day's plan, for the Windows app's day views.
+	2: `CREATE TABLE day_order (
+  date     TEXT NOT NULL,
+  task     TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (date, task)
+);
+`,
+}
 
 // exported lists the tables tk.jsonl holds, in file order, with their sort key.
 // ui_state stays out: it belongs to one machine.
@@ -68,6 +99,7 @@ var exported = []struct{ table, key string }{
 	{"projects", "id"},
 	{"tasks", "id"},
 	{"notes", "id"},
+	{"day_order", "date, position"},
 	{"events", "seq"},
 }
 
@@ -119,6 +151,12 @@ func (s *Store) migrate() error {
 	if v == schemaVersion {
 		return nil
 	}
+	// A table rebuild must run with foreign keys off, and the pragma is a no-op
+	// inside a transaction. The pool holds one connection, so this sticks.
+	if _, err := s.db.Exec("PRAGMA foreign_keys = OFF"); err != nil {
+		return err
+	}
+	defer s.db.Exec("PRAGMA foreign_keys = ON")
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -127,15 +165,26 @@ func (s *Store) migrate() error {
 	if err := tx.QueryRow("PRAGMA user_version").Scan(&v); err != nil {
 		return err
 	}
-	switch v {
-	case schemaVersion:
-		return nil
-	case 0:
-		if _, err := tx.Exec(schema + fmt.Sprintf("PRAGMA user_version = %d;", schemaVersion)); err != nil {
+	if v > schemaVersion {
+		return fmt.Errorf("tk.db has schema version %d, this tk knows %d", v, schemaVersion)
+	}
+	if v == 0 {
+		if _, err := tx.Exec(schema); err != nil {
 			return err
 		}
-	default:
-		return fmt.Errorf("tk.db has schema version %d, this tk knows %d", v, schemaVersion)
+		v = schemaVersion
+	}
+	for ; v < schemaVersion; v++ {
+		if _, err := tx.Exec(migrations[v]); err != nil {
+			return fmt.Errorf("migrate to schema %d: %w", v+1, err)
+		}
+	}
+	var bad int
+	if err := tx.QueryRow("SELECT count(*) FROM pragma_foreign_key_check").Scan(&bad); err != nil || bad > 0 {
+		return cmpErr(err, fmt.Errorf("migration left %d broken references", bad))
+	}
+	if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
